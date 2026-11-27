@@ -51,6 +51,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<CustomerExcelImportService>();
         services.AddScoped<CopierExcelImportService>();
         services.AddScoped<SupplierExcelImportService>();
+        services.AddScoped<EmployeeExcelImportService>();
         services.AddScoped<CustomerProductPriceExcelImportService>();
         services.AddScoped<EmployeeService>();
         services.AddScoped<CompanyInfoService>();

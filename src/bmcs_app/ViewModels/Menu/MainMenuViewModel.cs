@@ -189,6 +189,9 @@ public partial class MainMenuViewModel(
             case "supplier_excel_import":
                 windowService.Show<SupplierExcelImportWindow, SupplierExcelImportViewModel>();
                 break;
+            case "employee_excel_import":
+                windowService.Show<EmployeeExcelImportWindow, EmployeeExcelImportViewModel>();
+                break;
             case "customer_product_price_excel_import":
                 windowService.Show<CustomerProductPriceExcelImportWindow, CustomerProductPriceExcelImportViewModel>();
                 break;
