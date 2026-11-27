@@ -77,6 +77,25 @@ public class CustomerExcelImportServiceTests(DevDatabaseFixture fixture) : IClas
     }
 
     [Fact]
+    public void 請求書フォーマットは空欄と見出し無しならAで_AかB以外はエラーにする()
+    {
+        object?[] WithFormat(string code, string? format) => [.. Row(code, "名", "20", "1", "1"), format];
+        var result = Parse(
+        [
+            [.. Header, "請求書フォーマット"], ["必須"], ["型"], ["入力例"],
+            WithFormat("F1", null), WithFormat("F2", "A"), WithFormat("F3", "b"), WithFormat("F4", "C"),
+        ]);
+
+        Assert.Equal(
+            [(CustomerImportStatus.New, InvoiceFormat.A), (CustomerImportStatus.New, InvoiceFormat.A),
+             (CustomerImportStatus.New, InvoiceFormat.B), (CustomerImportStatus.Error, (InvoiceFormat?)null)],
+            result.Rows.Select(r => (r.Status, r.InvoiceFormat)));
+
+        // 旧テンプレート（見出しが無い）は従来どおりA。
+        Assert.Equal(InvoiceFormat.A, Parse(WithTemplateTop(Row("F5", "名", "20", "1", "1"))).Rows.Single().InvoiceFormat);
+    }
+
+    [Fact]
     public async Task 新規登録し_請求集約元は後から更新して登録し_DBの検証でエラーにする()
     {
         await using var scope = fixture.Services.CreateAsyncScope();

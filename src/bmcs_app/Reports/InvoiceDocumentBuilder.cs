@@ -173,8 +173,17 @@ public sealed class InvoiceDocumentBuilder(InvoiceData data) : PagedReportDocume
     }
 
     /// <summary>
+    /// 印字する今回ご請求額。フォーマットBは残高（前回請求額・ご入金額）を印字しないため、
+    /// 今回売上額＋消費税額にする（請求データの<c>CurrentBillingAmount</c>は残高を含んだまま）。
+    /// </summary>
+    private decimal PrintedBillingAmount => data.InvoiceFormat == InvoiceFormat.B
+        ? data.SalesAmount + data.TaxTotal
+        : data.CurrentBillingAmount;
+
+    /// <summary>
     /// 請求書サマリー（<c>billing</c>ヘッダーの本体データ）。
     /// 前回請求額－ご入金額＋今回売上額＋消費税額＝今回ご請求額（`docs/design_document.md` 9-3節）。
+    /// フォーマットBは前回請求額・ご入金額の行を出さない。
     /// </summary>
     private FrameworkElement BuildSummaryBlock()
     {
@@ -184,12 +193,16 @@ public sealed class InvoiceDocumentBuilder(InvoiceData data) : PagedReportDocume
             HorizontalAlignment = HorizontalAlignment.Right,
         };
 
-        panel.Children.Add(BuildTotalRow("前回請求額", data.PreviousBalance, large: false));
-        panel.Children.Add(BuildTotalRow("ご入金額", data.ReceiptAmount, large: false));
+        if (data.InvoiceFormat != InvoiceFormat.B)
+        {
+            panel.Children.Add(BuildTotalRow("前回請求額", data.PreviousBalance, large: false));
+            panel.Children.Add(BuildTotalRow("ご入金額", data.ReceiptAmount, large: false));
+        }
+
         panel.Children.Add(BuildTotalRow("今回売上額", data.SalesAmount, large: false));
         panel.Children.Add(BuildTotalRow("消費税額", data.TaxTotal, large: false));
         panel.Children.Add(HLine(1.5));
-        panel.Children.Add(BuildTotalRow("今回ご請求額", data.CurrentBillingAmount, large: true));
+        panel.Children.Add(BuildTotalRow("今回ご請求額", PrintedBillingAmount, large: true));
 
         return panel;
     }
@@ -237,7 +250,7 @@ public sealed class InvoiceDocumentBuilder(InvoiceData data) : PagedReportDocume
         totalsPanel.Children.Add(BuildTotalRow("今回売上額（税抜）", data.SalesAmount, large: false));
         totalsPanel.Children.Add(BuildTotalRow("消費税合計", data.TaxTotal, large: false));
         totalsPanel.Children.Add(HLine(1.5));
-        totalsPanel.Children.Add(BuildTotalRow("今回ご請求額", data.CurrentBillingAmount, large: true));
+        totalsPanel.Children.Add(BuildTotalRow("今回ご請求額", PrintedBillingAmount, large: true));
         panel.Children.Add(totalsPanel);
 
         if (data.Lines.Any(l => l.TaxCategory == TaxCategory.Reduced))

@@ -122,6 +122,7 @@ public class CustomerService(
         current.ContactPersonName = customer.ContactPersonName;
         current.SalesEmployeeCode = customer.SalesEmployeeCode;
         current.PrintRepresentativeFlag = customer.PrintRepresentativeFlag;
+        current.InvoiceFormat = customer.InvoiceFormat;
         current.UpdatedBy = currentEmployeeContext.EmployeeCode;
         current.UpdatedAt = DateTime.Now;
 

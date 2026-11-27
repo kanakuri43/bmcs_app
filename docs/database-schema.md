@@ -150,6 +150,7 @@ DBスキーマは、各画面仕様書が実際に前提としている業務要
 | `tax_unit` | `tinyint` | × | `1`＝請求単位／`2`＝伝票単位／`3`＝内税明細単位 |
 | `rounding_type` | `tinyint` | × | `1`＝切捨／`2`＝四捨五入／`3`＝切上 |
 | `print_representative_flag` | `bit` | × | 請求書への代表者印字の要否 |
+| `invoice_format` | `tinyint` | × | **請求書フォーマット**。`1`＝A（前回請求額・ご入金額を含む残高を印字する）／`2`＝B（残高を印字せず、今回の売上・消費税だけを印字する）。既定値`1`。印字だけの区分で、請求データ（`billings`）は区分によらず残高を持つ。いつでも変更でき、変更後に印刷・再印刷する請求書から反映される。都度得意先の明細請求書は残高を印字しないため影響しない |
 | `billing_customer_code` | `varchar(10)` | × | **請求得意先コード**。自分自身を指せば単独で請求、他の得意先を指せばその得意先を**請求集約先**として売上を集約する。詳細は1-1節・`docs/design_document.md` の親子請求（請求集約）章を参照 |
 | `bank_account_code1` | `varchar(10)` | ○ | **振込先口座1**（FK → `bank_accounts`）。請求書・明細請求書の自社名の下に印字する。空欄なら印字しない |
 | `bank_account_code2` | `varchar(10)` | ○ | **振込先口座2**（同上）。`bank_account_code1` と同一の口座は指定できない（`CK_customers_bank_account_distinct`） |
@@ -165,6 +166,7 @@ DBスキーマは、各画面仕様書が実際に前提としている業務要
 | `CK_customers_tax_unit_closing_day` | `(tax_unit = 3 AND closing_day = 0) OR (tax_unit IN (1,2) AND (closing_day BETWEEN 1 AND 31 OR closing_day = 99))` | **前章の相互制約（`税区分 = 内税明細単位 ⇔ closing_day = 0`）を DB 側で強制する。** 破綻する組み合わせ（締め得意先×明細単位／都度得意先×請求単位）を登録できないようにする |
 | `CK_customers_tax_unit` | `tax_unit IN (1, 2, 3)` | |
 | `CK_customers_rounding_type` | `rounding_type IN (1, 2, 3)` | |
+| `CK_customers_invoice_format` | `invoice_format IN (1, 2)` | |
 | `CK_customers_closing_day` | `closing_day BETWEEN 0 AND 31 OR closing_day = 99` | |
 | `CK_customers_billing_customer_tax_unit` | `billing_customer_code = customer_code OR tax_unit IN (1, 2)` | **都度得意先（`tax_unit=3`）は請求集約元になれない。** 複合FK（下記）だけでは「都度得意先どうしの請求集約」を防げないため、この CHECK が唯一の防壁になる |
 | `CK_customers_bank_account_distinct` | `bank_account_code1 IS NULL OR bank_account_code2 IS NULL OR bank_account_code1 <> bank_account_code2` | 振込先口座1・2に同一口座を重複指定できないようにする |

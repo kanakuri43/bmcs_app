@@ -86,6 +86,7 @@
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>
                     <GridViewColumn Header="請求得意先" Width="100" DisplayMemberBinding="{Binding Row.BillingCustomerCode}" />
+                    <GridViewColumn Header="請求書" Width="60" DisplayMemberBinding="{Binding Row.InvoiceFormat}" />
                     <GridViewColumn Header="状態" Width="70">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>

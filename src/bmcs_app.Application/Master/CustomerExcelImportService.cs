@@ -39,6 +39,7 @@ public sealed record CustomerImportRow(
     TaxUnit? TaxUnit,
     RoundingType? RoundingType,
     bool? PrintRepresentativeFlag,
+    InvoiceFormat? InvoiceFormat,
     string BillingCustomerCode,
     string? BankAccountCode1,
     string? BankAccountCode2,
@@ -62,6 +63,7 @@ public sealed record CustomerImportRow(
         TaxUnit = TaxUnit!.Value,
         RoundingType = RoundingType!.Value,
         PrintRepresentativeFlag = PrintRepresentativeFlag!.Value,
+        InvoiceFormat = InvoiceFormat!.Value,
         BillingCustomerCode = BillingCustomerCode,
         BankAccountCode1 = BankAccountCode1,
         BankAccountCode2 = BankAccountCode2,
@@ -132,8 +134,9 @@ public class CustomerExcelImportService(
             var billing = Text("請求得意先コード");
             var bank1 = Opt("振込先口座1");
             var bank2 = Opt("振込先口座2");
+            var format = Text("請求書フォーマット");
             string?[] optionals = [Opt("カナ"), Opt("郵便番号"), Opt("住所1"), Opt("住所2"), Opt("電話番号"), Opt("FAX番号"),
-                Opt("得意先担当者名"), Opt("営業担当社員コード"), bank1, bank2];
+                Opt("得意先担当者名"), Opt("営業担当社員コード"), bank1, bank2, Opt("請求書フォーマット")];
             if (new[] { code, name, closing, tax, rounding, print, billing }.All(s => s.Length == 0) && optionals.All(s => s is null))
             {
                 continue; // 書式・数式だけ残った空行
@@ -144,6 +147,13 @@ public class CustomerExcelImportService(
             TaxUnit? taxUnit = (TaxUnit?)ParseInt(tax, 1, 3);
             RoundingType? roundingType = (RoundingType?)ParseInt(rounding, 1, 3);
             bool? printFlag = ParseInt(print, 0, 1) == 1 ? true : ParseInt(print, 0, 1) == 0 ? false : null;
+            // 任意列。見出しが無い（旧テンプレート）・空欄なら A（残高を印字する従来の請求書）。
+            InvoiceFormat? invoiceFormat = format.ToUpperInvariant() switch
+            {
+                "" or "A" => InvoiceFormat.A,
+                "B" => InvoiceFormat.B,
+                _ => null,
+            };
             var sales = Opt("営業担当社員コード");
 
             var tooLong = TooLong(("得意先名", name, 60), ("カナ", Opt("カナ"), 60), ("郵便番号", Opt("郵便番号"), 8),
@@ -162,6 +172,7 @@ public class CustomerExcelImportService(
                 : taxUnit is null ? "税区分は 1／2／3 のいずれかにしてください。"
                 : roundingType is null ? "端数区分は 1／2／3 のいずれかにしてください。"
                 : printFlag is null ? "代表者印字は 0／1 のいずれかにしてください。"
+                : invoiceFormat is null ? "請求書フォーマットは A／B のいずれか（空欄は A）にしてください。"
                 : !CustomerService.IsValidTaxUnitClosingDayCombo(closingDay.Value, taxUnit.Value)
                     ? "締日と税区分の組み合わせが不正です（締日0＝税区分3、締日1〜31・99＝税区分1か2）。"
                 : bank1 is not null && bank1 == bank2 ? "振込先口座1と2に同じ口座は指定できません。"
@@ -169,7 +180,7 @@ public class CustomerExcelImportService(
 
             rows.Add(new CustomerImportRow(
                 r, code, name, Opt("カナ"), Opt("郵便番号"), Opt("住所1"), Opt("住所2"), Opt("電話番号"), Opt("FAX番号"),
-                Opt("得意先担当者名"), sales, closingDay, taxUnit, roundingType, printFlag,
+                Opt("得意先担当者名"), sales, closingDay, taxUnit, roundingType, printFlag, invoiceFormat,
                 billing.Length == 0 ? code : billing, bank1, bank2,
                 error is null ? CustomerImportStatus.New : CustomerImportStatus.Error, error));
         }

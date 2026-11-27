@@ -28,6 +28,7 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
 
         builder.Property(e => e.TaxUnit).HasConversion<byte>();
         builder.Property(e => e.RoundingType).HasConversion<byte>();
+        builder.Property(e => e.InvoiceFormat).HasConversion<byte>();
 
         // IsBillingRoot は DB の永続化計算列 is_billing_root に対応するが、EF にはマップしない
         // （INSERT時に書き込もうとして失敗するため。アプリ側は BillingCustomerCode == CustomerCode

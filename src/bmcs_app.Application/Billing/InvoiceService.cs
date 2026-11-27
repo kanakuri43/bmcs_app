@@ -115,6 +115,7 @@ public class InvoiceService(BmcsDbContext dbContext)
             CustomerAddress2: customer?.Address2,
             Company: company,
             PrintRepresentative: customer?.PrintRepresentativeFlag ?? false,
+            InvoiceFormat: customer?.InvoiceFormat ?? InvoiceFormat.A,
             BillingBankAccounts: bankAccounts,
             PreviousBalance: header.PreviousBalance,
             ReceiptAmount: header.ReceiptAmount,

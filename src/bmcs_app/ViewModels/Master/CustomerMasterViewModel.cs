@@ -91,6 +91,13 @@ public partial class CustomerMasterViewModel(
     [ObservableProperty]
     public partial bool PrintRepresentativeFlag { get; set; }
 
+    /// <summary>請求書フォーマットの選択肢。</summary>
+    public static IReadOnlyList<InvoiceFormat> InvoiceFormatOptions { get; } = Enum.GetValues<InvoiceFormat>();
+
+    /// <summary>請求書フォーマット（B＝残高を印字しない）。都度取引の明細請求書には影響しない。</summary>
+    [ObservableProperty]
+    public partial InvoiceFormat InvoiceFormat { get; set; } = InvoiceFormat.A;
+
     /// <summary>請求書に印字する振込先口座1（<c>bank_accounts</c>）のコード。空欄＝紐づけなし。</summary>
     [ObservableProperty]
     public partial string BankAccountCode1Text { get; set; } = string.Empty;
@@ -323,6 +330,7 @@ public partial class CustomerMasterViewModel(
         await RefreshSalesEmployeeNameAsync();
         RoundingType = customer.RoundingType;
         PrintRepresentativeFlag = customer.PrintRepresentativeFlag;
+        InvoiceFormat = customer.InvoiceFormat;
 
         if (customer.ClosingDay == 0)
         {
@@ -405,6 +413,7 @@ public partial class CustomerMasterViewModel(
             TaxUnit = taxUnit,
             RoundingType = RoundingType,
             PrintRepresentativeFlag = PrintRepresentativeFlag,
+            InvoiceFormat = InvoiceFormat,
             BillingCustomerCode = billingCustomerCode,
             RowVersion = _loadedRowVersion,
             CreatedBy = string.Empty,
@@ -510,6 +519,7 @@ public partial class CustomerMasterViewModel(
         ClosingTaxUnit = TaxUnit.Invoice;
         RoundingType = RoundingType.RoundHalfUp;
         PrintRepresentativeFlag = false;
+        InvoiceFormat = InvoiceFormat.A;
         BillingCustomerCodeText = string.Empty;
         BillingCustomerName = string.Empty;
         IsBillingCustomerEditable = true;

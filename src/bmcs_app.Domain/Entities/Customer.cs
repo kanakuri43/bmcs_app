@@ -43,6 +43,9 @@ public class Customer : AuditableEntity
 
     public required bool PrintRepresentativeFlag { get; set; }
 
+    /// <summary>請求書のフォーマット区分。印字だけの違いで、いつでも変更できる。</summary>
+    public InvoiceFormat InvoiceFormat { get; set; } = InvoiceFormat.A;
+
     /// <summary>
     /// 請求得意先コード。自分自身のコードと一致すれば単独で請求（請求集約先）、
     /// 異なれば売上がこのコードの得意先（請求集約先）に集約される（請求集約元）。

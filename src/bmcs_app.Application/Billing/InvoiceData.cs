@@ -18,6 +18,9 @@ namespace bmcs_app.Application.Billing;
 /// <param name="PrintRepresentative">
 /// 発行元となる得意先マスタの<c>print_representative_flag</c>。
 /// </param>
+/// <param name="InvoiceFormat">
+/// 発行元となる得意先マスタの<c>invoice_format</c>。B なら前回請求額・ご入金額（残高）を印字しない。
+/// </param>
 /// <param name="BillingBankAccounts">
 /// 発行元の得意先（請求集約先。<see cref="CustomerCode"/>）に紐づいた振込先口座
 /// （<c>customers.bank_account_code1</c>／<c>bank_account_code2</c>、0〜2件、スロット順。
@@ -39,6 +42,7 @@ public sealed record InvoiceData(
     string? CustomerAddress2,
     CompanyInfo Company,
     bool PrintRepresentative,
+    InvoiceFormat InvoiceFormat,
     IReadOnlyList<BankAccount> BillingBankAccounts,
     decimal PreviousBalance,
     decimal ReceiptAmount,

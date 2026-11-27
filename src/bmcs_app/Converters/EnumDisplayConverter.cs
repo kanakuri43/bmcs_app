@@ -5,7 +5,7 @@ using bmcs_app.Domain.Enums;
 namespace bmcs_app.Converters;
 
 /// <summary>
-/// TaxUnit/RoundingType/TaxCategory/OrderStatus/BillingLinkStatus/SettlementStatus/SlipType/BillingStatus/
+/// TaxUnit/RoundingType/InvoiceFormat/TaxCategory/OrderStatus/BillingLinkStatus/SettlementStatus/SlipType/BillingStatus/
 /// DetailInvoiceStatus/BankAccountType/AllocationStatus/LedgerEntryKind
 /// を画面表示用の日本語に変換する。
 /// </summary>
@@ -19,6 +19,8 @@ public class EnumDisplayConverter : IValueConverter
         RoundingType.Floor => "切捨",
         RoundingType.RoundHalfUp => "四捨五入",
         RoundingType.Ceiling => "切上",
+        InvoiceFormat.A => "A（残高を印字する）",
+        InvoiceFormat.B => "B（残高を印字しない）",
         TaxCategory.Standard => "通常税率",
         TaxCategory.Reduced => "軽減税率",
         TaxCategory.TaxExempt => "非課税",
