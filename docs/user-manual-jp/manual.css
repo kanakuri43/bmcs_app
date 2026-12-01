@@ -55,3 +55,24 @@ svg.flow .t { font-size: 16px; font-weight: bold; }
 svg.flow .t.l { fill: var(--brand); text-decoration: underline; font-size: 15px; }
 svg.flow .s { font-size: 12px; fill: var(--muted); }
 @media print { header.site { display: none; } main { padding: 0; } figure, h2 { break-inside: avoid; } }
+.faq dt { font-weight: bold; margin-top: 16px; }
+.faq dt::before { content: "Q. "; color: var(--brand); }
+.faq dd { margin: 4px 0 0 1.5em; }
+header.site { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+nav.menu { display: flex; flex-wrap: wrap; gap: 2px; margin-left: auto; padding-left: 18px; font-size: 14px; }
+nav.menu > a, nav.menu button { padding: 4px 10px; border-radius: 4px; background: none; border: 0; color: #fff; font: inherit; cursor: pointer; }
+nav.menu > a:hover, nav.menu button:hover, nav.menu .here > button, nav.menu > a.here { background: rgba(255,255,255,.2); }
+nav.menu .grp { position: relative; }
+nav.menu .drop { display: none; position: absolute; right: 0; top: 100%; min-width: 240px; padding: 6px 0; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+nav.menu .grp:hover .drop, nav.menu .grp:focus-within .drop { display: block; }
+nav.menu .drop a { display: block; padding: 4px 16px; color: var(--ink); white-space: nowrap; }
+nav.menu .drop a:hover { background: var(--bg); }
+nav.menu .drop a.here { color: var(--brand); font-weight: bold; }
+.faq-toc { border: 1px solid var(--line); border-radius: 6px; padding: 10px 16px; margin: 16px 0; }
+.faq-toc > ul { columns: 2; column-gap: 32px; margin: 4px 0 0; padding-left: 1.2em; }
+.faq-toc li { break-inside: avoid; }
+.faq-toc ul ul { font-size: 14px; padding-left: 1.2em; }
+.faq-toc a { color: var(--brand); text-decoration: none; }
+.faq-toc a:hover { text-decoration: underline; }
+h2[id], h3[id] { scroll-margin-top: 80px; }
+@media (max-width: 700px) { .faq-toc > ul { columns: 1; } }
