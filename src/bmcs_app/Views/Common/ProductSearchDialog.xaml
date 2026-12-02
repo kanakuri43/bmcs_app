@@ -33,6 +33,7 @@
                         <TextBlock Text="検索（コード・名称・カナ・規格・仕入先）" VerticalAlignment="Center" Margin="0,0,12,0" />
                         <TextBox x:Name="MasterSearchKeywordTextBox"
                                  Text="{Binding MasterSearchKeyword, UpdateSourceTrigger=PropertyChanged}" Width="280" />
+                        <TextBlock Text="{Binding MasterLimitNotice}" Foreground="OrangeRed" VerticalAlignment="Center" Margin="12,0,0,0" />
                     </StackPanel>
 
                     <ListView Grid.Row="1" x:Name="MasterResultsListView" ItemsSource="{Binding MasterResults}"

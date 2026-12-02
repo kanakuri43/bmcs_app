@@ -25,8 +25,12 @@ public partial class ProductSearchDialogViewModel(
 {
     public const int MaxBasketSize = 6;
 
+    /// <summary>「マスタから」の表示件数の上限。商品が多いときも打鍵ごとの絞り込みを軽く保つため。</summary>
+    public const int MaxMasterResults = 1000;
+
     private List<Product> _allProducts = [];
-    private List<SelectableSupplierCost> _supplierCosts = [];
+    private Dictionary<string, Product> _productsByCode = [];
+    private ILookup<string, SelectableSupplierCost> _costsByProduct = Array.Empty<SelectableSupplierCost>().ToLookup(c => c.ProductCode);
     private Dictionary<string, string> _supplierNames = [];
     private List<ProductHistoryHit> _historyHits = [];
     private bool _historyLoaded;
@@ -74,7 +78,13 @@ public partial class ProductSearchDialogViewModel(
     [ObservableProperty]
     public partial string StatusMessage { get; set; } = string.Empty;
 
-    public ObservableCollection<ProductMasterSearchItem> MasterResults { get; } = [];
+    /// <summary>絞り込みのたびに丸ごと差し替える（1件ずつ追加すると件数分の変更通知が飛ぶため）。</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<ProductMasterSearchItem> MasterResults { get; set; } = [];
+
+    /// <summary>「マスタから」の該当が上限を超えたときの案内。超えていなければ空。</summary>
+    [ObservableProperty]
+    public partial string MasterLimitNotice { get; set; } = string.Empty;
 
     public ObservableCollection<ProductHistorySearchItem> HistoryResults { get; } = [];
 
@@ -84,7 +94,8 @@ public partial class ProductSearchDialogViewModel(
     private Task LoadMasterAsync() => RunBusyAsync(async () =>
     {
         _allProducts = await productService.GetProductsAsync();
-        _supplierCosts = await productSupplierCostService.GetSelectableCostsAsync();
+        _productsByCode = _allProducts.ToDictionary(p => p.ProductCode);
+        _costsByProduct = (await productSupplierCostService.GetSelectableCostsAsync()).ToLookup(c => c.ProductCode);
         _unitPriceResolver = await unitPriceService.CreateResolverAsync(TargetCustomer, TargetSlipDate);
         ApplyMasterFilter();
     });
@@ -114,15 +125,14 @@ public partial class ProductSearchDialogViewModel(
     {
         var keywords = SplitKeywords(MasterSearchKeyword);
 
-        // 商品マスタに仕入先別原価を LEFT JOIN した行を、商品→仕入先の順に並べる（_allProducts・_supplierCosts は取得時にコード順）。
+        // 商品マスタに仕入先別原価を LEFT JOIN した行を、商品→仕入先の順に並べる（_allProducts・原価は取得時にコード順）。
         // 原価がある商品は仕入先ごとの行のみ、無い商品は仕入先なし（標準原価）の1行。
-        var costsByProduct = _supplierCosts.ToLookup(c => c.ProductCode);
         var rows = _allProducts.SelectMany(product =>
         {
-            var costs = costsByProduct[product.ProductCode].ToList();
-            return costs.Count == 0
-                ? [(Product: product, Cost: (SelectableSupplierCost?)null)]
-                : costs.Select(c => (Product: product, Cost: (SelectableSupplierCost?)c));
+            var costs = _costsByProduct[product.ProductCode];
+            return costs.Any()
+                ? costs.Select(c => (Product: product, Cost: (SelectableSupplierCost?)c))
+                : [(Product: product, Cost: (SelectableSupplierCost?)null)];
         });
 
         var filtered = keywords.Length == 0
@@ -136,12 +146,16 @@ public partial class ProductSearchDialogViewModel(
                 || Contains(r.Cost?.SupplierCode, k)
                 || Contains(r.Cost?.SupplierName, k)));
 
-        MasterResults.Clear();
-        foreach (var (product, cost) in filtered)
-        {
-            MasterResults.Add(ProductMasterSearchItem.FromEntity(product, _unitPriceResolver!.Resolve(product), cost));
-        }
+        // 上限+1件まで取り、超えたかどうかだけ判定する（以降の行は走査しない）。
+        var hits = filtered.Take(MaxMasterResults + 1).ToList();
+        MasterLimitNotice = hits.Count > MaxMasterResults
+            ? $"該当が{MaxMasterResults:N0}件を超えたため、先頭{MaxMasterResults:N0}件を表示しています。絞り込んでください。"
+            : string.Empty;
 
+        MasterResults = hits
+            .Take(MaxMasterResults)
+            .Select(r => ProductMasterSearchItem.FromEntity(r.Product, _unitPriceResolver!.Resolve(r.Product), r.Cost))
+            .ToList();
         MasterSelectedIndex = MasterResults.Count > 0 ? 0 : -1;
     }
 
@@ -176,9 +190,9 @@ public partial class ProductSearchDialogViewModel(
     {
         var supplierCost = hit.SupplierCode is null
             ? null
-            : _supplierCosts.FirstOrDefault(c => c.ProductCode == hit.ProductCode && c.SupplierCode == hit.SupplierCode);
+            : _costsByProduct[hit.ProductCode].FirstOrDefault(c => c.SupplierCode == hit.SupplierCode);
         var costPrice = supplierCost?.CostPrice
-            ?? _allProducts.FirstOrDefault(p => p.ProductCode == hit.ProductCode)?.StandardCostPrice
+            ?? _productsByCode.GetValueOrDefault(hit.ProductCode)?.StandardCostPrice
             ?? 0m;
 
         return new ProductHistorySearchItem(
