@@ -1,13 +1,13 @@
-# bmcs_app 設計資料（画面一覧・不明点）
+# bmcs_app 設計資料（画面・機能ごとの設計と未確定事項）
 
-> `CLAUDE.md` に置くべき「常に守るべき薄いルール」に対して、こちらは調査・分析系の内容（画面一覧、未解決の不明点）をまとめた設計参考資料。更新頻度は低いが、都度読み込む必要はないため `docs/` に分離している。データベースに関する情報は `docs/database-schema.md` に記載する（本資料には書かない）。
+> 画面・機能ごとの設計（要点一覧と章別の実装方針）と、DB以外の未確定事項をまとめる。データベースに関する情報は `docs/database-schema.md` に記載する（本資料には書かない）。
 >
-> 画面番号（`SCR-xxx`等）は正式な画面IDとして確定していないため、本資料では記載せず、画面は名称で参照する。
+> 画面は名称で参照する。
 
 ## 目次
 
 - [1. やりたいことの要点（画面ごと）](#1-やりたいことの要点画面ごと)
-- [2. 不明点・要確認事項（実装前に確定が必要）](#2-不明点要確認事項実装前に確定が必要)
+- [2. 未確定事項（確定したら該当章へ反映する）](#2-未確定事項確定したら該当章へ反映する)
 - [3. 共通検索モーダルの実装確定事項](#3-共通検索モーダルの実装確定事項)
 - [4. 受注入力の明細行グリッド](#4-受注入力の明細行グリッド)
 - [5. 受注入力画面](#5-受注入力画面)
@@ -33,7 +33,7 @@
 - [25. ジャーナル系の日付制限](#25-ジャーナル系の日付制限)
 - [26. 受注入力の過去伝票複写](#26-受注入力の過去伝票複写)
 - [27. 入金方法マスタ](#27-入金方法マスタ)
-- [28. 親子請求（請求集約）の設計](#28-親子請求請求集約の設計)
+- [28. 請求集約の設計](#28-請求集約の設計)
 - [29. 月次締め処理](#29-月次締め処理)
 - [30. コピー機売上CSV取込](#30-コピー機売上csv取込)
 - [31. クエリ実行](#31-クエリ実行)
@@ -59,39 +59,40 @@
 | メインメニュー | 起動時パラメータで渡された社員コードから権限を判定し、その権限に応じてメニューを出し分け、各機能へ遷移 |
 | 受注入力 | 注文を仮伝票として先行登録。入荷・在庫引当ができるまでは売上（売掛金）を発生させない（引当数量の扱いはproduct-spec.md共通業務ルール6を参照）。過去伝票の複写入力にも対応（26章）。店頭在庫数は表示しない（在庫管理はスコープ外） |
 | 売上入力 | 都度売上・受注からの売上確定・返品/値引を扱い、納品書を発行。過去伝票の複写入力にも対応 |
-| 入金入力（締め） | 締め得意先の入金を登録し、古い請求から自動で消込。手数料差額の入力は別画面とし（手入力のみ。自動計算・自動補正提案は行わない）、その画面は保留中で未実装 |
+| 入金入力（締め） | 締め得意先の入金を登録し、古い請求から自動で消込。手数料差額の入力画面は未実装（2章参照） |
 | 明細入金 | 都度得意先向け。売上伝票 or 明細請求書を指定してピンポイント消込 |
 | 請求締め処理 | 締め対象得意先の期間内売上・入金を集計して請求データを確定し、請求書を一括発行 |
 | 締め解除処理 | 管理者権限のみ。確定済み請求データを解除済にし、売上の請求状態を未請求へ戻す。**請求締め処理とは別画面（別メニュー項目）とする**（画面内アクションではなく画面分離で権限差を表現する） |
 | 明細請求書発行 | 都度得意先の「未発行かつ未入金」の売上をまとめて選び、宛名を都度書き換えて1枚の請求書を発行 |
-| 得意先元帳 | 得意先ごとの売上・入金明細と残高推移を時系列表示。現時点のリアルタイム残高も常時表示。伝票プレビューは`readOnly`モードの売上/入金画面を再利用（プレビュー専用の別画面は用意しない。21-7章参照） |
+| 得意先元帳 | 得意先ごとの売上・入金明細と残高推移を時系列表示。現時点のリアルタイム残高も常時表示。伝票プレビューは`readOnly`モードの売上/入金画面を再利用（プレビュー専用の別画面は用意しない。21-6章参照） |
 | 月次締め処理 | 全得意先の月次売掛残高を集計・確定（確定後はロックされ編集不可） |
 | 月次締め解除処理 | 管理者権限のみ。確定済み月次締めを解除済にする。**月次締め処理とは別画面（別メニュー項目）とする**（締め解除処理と同じ理由） |
 | 売上・粗利分析 | 暦月単位の売上・原価・粗利を、担当者別（33章）・得意先別・商品別・仕入先別（34章）のタブで切り替えて都度集計・表示（保存しない）。メニューは「分析」 |
 | データ横断検索 | 受注/売上/入金を横断的に検索する（未実装） |
-| 納品書一括発行 | 納品書未発行の売上を伝票日付の期間で一覧し、選択した伝票の納品書をプレビューなしで連続印刷して発行記録を付ける（22-4章） |
+| 納品書一括発行 | 納品書未発行の売上を伝票日付の期間で一覧し、選択した伝票の納品書をプレビューなしで連続印刷して発行記録を付ける（22-3章） |
 | 共通検索モーダル | 得意先・商品の検索モーダル。商品検索は「マスタから」「過去の取引履歴から」の2軸、最大6件を伝票へ一括転記。マスタ軸は商品コード・名称・カナ・JANコードが検索対象 |
 | マスタ管理 | 得意先・商品・銀行・**入金方法（27章）**・コピー機（30章）・得意先／商品／単価・掛率（32章）・**仕入先（36章）**・**仕入先／商品／原価（37章）**・社員・**自社情報（適格請求書発行事業者の登録番号等）**の各種マスタ管理 |
 | システム管理 | プリンタ設定（保存先はproduct-spec.md参照）、メニューマスタ管理（14章）、クエリ実行（31章）、消費税率マスタ管理（35章）、商品マスタExcel取込（38章）、得意先マスタExcel取込（39章）、コピー機マスタExcel取込（40章）、得意先／商品／単価・掛率マスタExcel取込（41章）、仕入先マスタExcel取込（42章）、社員マスタExcel取込（43章） |
 
 ---
 
-## 2. 不明点・要確認事項（実装前に確定が必要）
+## 2. 未確定事項（確定したら該当章へ反映する）
 
-**未解決事項の入口はこの章**。種類ごとの所在は次のとおり。
+**未確定事項の入口はこの章**。種類ごとの所在は次のとおり。
 
 | 種類 | 所在 |
 |---|---|
-| DB設計以外の不明点・要確認事項 | この章（下記） |
-| DB設計に影響する暫定運用中の項目（採番規則・原価の取得元・残高・支払条件／与信限度額） | `docs/database-schema.md` 4章 |
+| DB設計以外の未確定事項 | この章（下記） |
+| DB設計に影響する暫定運用中の項目（支払条件／与信限度額） | `docs/database-schema.md` 4章 |
 | 採用理由の記録が無い設計判断 | `docs/decisions.md` 末尾の「要確認（理由の記録が無い項目）」 |
 
-以下はDB設計以外の不明点。
+以下はDB設計以外の未確定事項。
 
 - **在庫・発注との連携インターフェース**: スコープ外だが「連携する部分は考慮」という方針のみ確定。実際にどのような形で連携するか（DB直接連携／API／ファイル連携等）、受注入力画面の「発注データへ回す」ボタンが具体的に何をすべきかは未定義。
-- **得意先マスタの支払条件・与信限度額の要否**: 締め得意先には支払条件（例: 20日締め翌月末払い）が必要になることが多いが、設計資料に記載がない。推測を避けるため、現状は項目を作っていない。必要であれば `ALTER TABLE` で追加できる。与信限度額の管理を行うかも併せて確認したい。
-
-これらは実装着手前にユーザーへの確認が必要。
+- **得意先マスタの支払条件・与信限度額の要否**: `docs/database-schema.md` 4章参照。
+- **振込手数料差額の入力画面（未実装・保留中）**: 入金入力・明細入金とは別画面とし、手入力のみ（自動計算・自動補正提案は行わない）。入力先は`receipt_allocations.fee_adjustment_amount`になる予定。それまでは入金入力・明細入金が登録する手数料差額は常に`0`。明細入金で扱う場合は「金額は常に対象の全額」という前提（18-1）を見直す必要がある（`allocated = 全額 − fee`）。
+- **売上入力の訂正モードの得意先コード欄（既知の差異）**: 訂正モードでも得意先コード欄が編集でき、変更しても保存時に黙って無視される。受注入力は欄を読み取り専用にしている（24-4）が、売上入力は揃えていない。
+- **納品書を適格請求書として扱わない判断の税理士確認（外部確認待ち）**: 現在は扱わない（`docs/report-spec.md` 2-1節）。
 
 ---
 
@@ -102,8 +103,10 @@
 - **仕入先・原価（商品検索の時点で決まる）**: 「マスタから」軸は商品マスタに仕入先別原価を LEFT JOIN した一覧で、有効な原価行がある商品は仕入先ごとの行のみ、無い商品は仕入先なし（標準原価）の1行。商品コード → 仕入先コードの順に並べ、仕入先のコード・名称も検索対象にする。列は仕入先・原価を持つ。選んだ行の仕入先とその原価が明細へ転記される（詳細は `docs/database-schema.md` 2.2節）。「過去の取引履歴から」軸は前回の売上行の仕入先を使い、原価は現在の原価マスタから解決する（有効な原価が無ければ仕入先なし・標準原価）。履歴は商品×仕入先ごとの最新行を1行にする。
 - **一括転記のカゴ**: 同じ商品でも仕入先が違えば別の行として積める（仕入先ごとに原価が違うため）。同じ商品・同じ仕入先の重複は拒否する。
 - **履歴軸の得意先スコープ**: 呼び出し元画面で選択済みの得意先のみ。得意先が未選択の場合は履歴タブを無効化し、「先に得意先を選択してください」と案内する。
-- **履歴軸はカナ検索非対応**: 売上テーブルに商品カナ列がないため。「マスタから」軸のみコード・名称・カナ・規格で検索できる。
-- **既知の制約（性能）**: 得意先・商品検索とも、マスタ全件をロードしたうえでのメモリ内絞り込み（既存の得意先・商品マスタ画面と同じ全件ロード方針に揃えたもの）。商品検索の「マスタから」は、表示を先頭1,000件（商品→仕入先の順）までに制限し、超えたときは検索欄の横に「絞り込んでください」と案内する（商品10万件規模でも打鍵ごとの絞り込みを軽く保つため）。ロード自体が重くなる規模になったら、両方まとめてサーバ側絞り込みに変更する。
+- **履歴軸はカナ検索非対応**: 売上テーブルに商品カナ列がないため。「マスタから」軸のみコード・名称・カナ・JANコード・規格で検索できる。
+- **既知の制約（性能）**: 得意先・商品検索とも、マスタ全件をロードしたうえでのメモリ内絞り込み。商品検索の「マスタから」は、表示を先頭1,000件（商品→仕入先の順）までに制限し、超えたときは検索欄の横に「絞り込んでください」と案内する。ロード自体が重くなる規模になったら、両方まとめてサーバ側絞り込みに変更する。
+
+判断理由は `docs/decisions.md` の「アーキテクチャ・層構成」節（全件ロード）・「UI・入力・キーボード操作」節（1,000件の上限）。
 
 ---
 
@@ -130,24 +133,24 @@
 
 | 項目 | 状態 | 理由 |
 |---|---|---|
-| 受注日付・得意先（コード+名称、Space/Enter対応）・明細行・フッター集計・保存(F10)・新規(F3) | **実装済み** | `orders` に対応する列があり、既存の `ConsumptionTaxCalculator`／`IUnitPriceCalculator`／`SlipNumberService` を再利用できる |
+| 受注日付・得意先（コード+名称、Space/Enter対応）・明細行・フッター集計・保存(F10)・新規(F3) | **実装済み** | `orders` の列に対応する |
 | フッターの粗利 | **実装済み** | 粗利（税抜金額 − 原価×数量の合計）がマイナスのとき赤字で表示する（`IsGrossProfitNegative`）。0は通常色 |
 | 受注No. | 新規入力時は採番前のため空欄（ウォーターマーク「自動採番（SPACEで検索）」）で、**採番は保存時にトランザクション内で1回だけ**行う。既存受注は、受注No.を入力して`Enter`で読み込むか、`Space`で伝票検索モーダル（8-0章）から選ぶ（読み込み・修正・複写は24章・26章） | 採番は保存時にトランザクション内で1回だけ行う方針（`docs/architecture.md` 6章）であり、画面を開いた時点や入力中に採番しない |
 | 得意先名の編集 | **実装済み**。得意先コード検索後、名称を直接書き換えられる（宛名の都度書き換え方式。`sub_customer_id`行を参照） | 学校のクラス・先生等の宛名の柔軟性を、子得意先マスタではなく名称欄の都度上書きで実現する |
 | 得意先名の編集（諸口得意先） | **未実装** | `Customer` に「諸口」相当のフラグがない |
 | 担当者（コード＋名称） | **実装済み** | その受注自体の担当者を `orders.employee_code` に保存する（任意項目。伝票単位の値として全行に複写）。得意先を選ぶと得意先マスタの営業担当（`Customer.SalesEmployeeCode`）が初期値として入り、修正できる。コード欄は `Space` で社員マスタの検索モーダル、`Return` で社員コードの直接照会（無効化された社員は入力できない）。訂正でも変更できる。過去伝票の複写では複写元の担当者を引き継ぐ。なお画面右上の「営業担当」は得意先マスタの営業担当の表示で、伝票の担当者とは別概念 |
-| 摘要（伝票摘要） | **実装済み** | ジャーナル系テーブル（`sales`／`receipts`／`detail_receipts`／`orders`）に `slip_remarks` 列があり（`scripts/011_add_slip_and_line_remarks.sql`）、同一伝票の全明細行に複写して保存する（`docs/database-schema.md` 1章） |
+| 摘要（伝票摘要） | **実装済み** | ジャーナル系テーブル（`sales`／`receipts`／`detail_receipts`／`orders`）に `slip_remarks` 列があり、同一伝票の全明細行に複写して保存する（`docs/database-schema.md` 1章） |
 | 行摘要（明細行摘要） | **実装済み** | `line_remarks` 列に保存する。`src/bmcs_app/Views/Common/SlipLineControl.xaml` の行摘要 TextBox は売上入力とも共用する |
 | 受注状態バッジ | **実装済み**。新規入力中は「未売上」、既存受注を読み込んだ場合は読込内容の受注状態（未売上／一部売上／売上完了／中止）を表示する | 状態遷移ロジックは`OrderStatusService`（7章）、既存受注の読み込みは8-1章・24章 |
 | 前の受注／次の受注（ナビゲーション） | **実装済み** | 受注No順（論理削除除外）に移動する。画面を開いた直後・新規状態は「最新伝票の次」の位置で、「次」は使用不可・「前」で最新伝票を表示する。先頭伝票の表示中は「前」が使用不可。最新伝票で「次」を押すと新規状態に戻る |
 | 中止（F8） | **実装済み**。読み込んだ既存受注を`OrderStatusService.CancelSlipAsync`で伝票単位に中止する（7章）。物理削除はしない | 伝票は物理削除しない方針（取消は`is_deleted`または状態で表す）のため、F8は物理削除ではなく中止として動作する。既存受注を読み込んでいて中止済みでない場合のみ有効 |
-| `sub_customer_id`（宛名） | **入力欄なし（確定）** | 画面項目として扱わない。学校のクラス・先生等の宛名柔軟性は`sub_customer_id`ではなく、得意先名称欄（`CustomerName`）の都度書き換え方式で実現する。`sub_customer_id`列自体は将来の別要件に備えて残すが、入力欄は作らず参照・更新する処理もない |
+| `sub_customer_id`（宛名） | **入力欄なし** | 画面項目として扱わない。宛名は得意先名称欄（`CustomerName`）の都度書き換えで扱う。`sub_customer_id`列は残すが、入力欄は作らず参照・更新する処理もない（判断理由は `docs/decisions.md` の「マスタ・宛名・請求集約」節） |
 
 実装ファイル: `src/bmcs_app.Application/Order/OrderService.cs`（新規登録ユースケース。採番と登録を同一トランザクションで行う）、`src/bmcs_app/ViewModels/Order/OrderEntryViewModel.cs`、`src/bmcs_app/Views/Order/OrderEntryWindow.xaml`。
 
 過去伝票の複写入力は26章を参照。
 
-`src/bmcs_app/Behaviors/EnterKeyNavigationBehavior.cs` は、Enterキーで次項目へフォーカス移動する処理を `PreviewKeyDown`（トンネリング）でコンテナに実装しているため、`TextBox.InputBindings` に一致する `Enter` の `KeyBinding` がある場合はフォーカス移動を行わない（子の `KeyBinding`〔商品コード欄の「Enterでコード確定」等〕が先にイベントを消費されて機能しなくなるのを避けるため）。同ビヘイビアを使う全画面に共通の挙動。
+`src/bmcs_app/Behaviors/EnterKeyNavigationBehavior.cs` は、Enterキーで次項目へフォーカス移動する処理を `PreviewKeyDown`（トンネリング）でコンテナに実装しているため、`TextBox.InputBindings` に一致する `Enter` の `KeyBinding` がある場合はフォーカス移動を行わない。同ビヘイビアを使う全画面に共通の挙動（判断理由は `docs/decisions.md` の「UI・入力・キーボード操作」節）。
 
 ---
 
@@ -157,7 +160,7 @@
 
 | 項目 | 状態 | 理由 |
 |---|---|---|
-| 売上日付・得意先（コード+名称、Space/Enter対応）・明細行・フッター集計・保存(F10)・新規(F3) | **実装済み** | `sales` に対応する列があり、既存の `ConsumptionTaxCalculator`／`IUnitPriceCalculator`／`SlipNumberService`／`SlipLineViewModel` を再利用できる |
+| 売上日付・得意先（コード+名称、Space/Enter対応）・明細行・フッター集計・保存(F10)・新規(F3) | **実装済み** | `sales` の列に対応する。明細行は`SlipLineViewModel`を受注入力と共用する |
 | フッターの粗利 | **実装済み** | 粗利（税抜金額 − 原価×数量の合計）がマイナスのとき赤字で表示する（`IsGrossProfitNegative`）。0は通常色 |
 | 得意先名称の上書き | **実装済み**（TwoWay、保存は`this.CustomerName`） | 宛名の都度書き換え方式。受注入力画面と同じ仕組み |
 | 受注No. | **実装済み**。`Space`で受注検索モーダル、`Return`で受注No.直接読込（8-1章） | `sales.order_slip_number`／`order_line_number`列で受注行に紐付ける |
@@ -165,7 +168,7 @@
 | 編集ロック（保存/取消の無効化） | **実装済み** | ロック判定は請求締め・月次締め・入金済み等に基づき、既存伝票の読み込み時に行う（8-4章）。新規伝票は定義上ロック対象外 |
 | 印刷（F11） | **実装済み**。既存伝票を読み込んでいる場合のみ有効（納品書）。新規保存の直後は発行確認ダイアログから印刷する | 帳票エンジンはWPF FixedDocument方式（`docs/report-spec.md`） |
 | 前の売上／次の売上（ナビゲーション） | **実装済み** | 売上No順に移動する。挙動は受注入力画面と同一 |
-| 取消（F8） | **実装済み**。読み込んだ既存売上を`SalesService.CancelSlipAsync`で取消す。編集ロック中は無効 | 伝票は物理削除しない方針のため、物理削除は行わない。取消は状態遷移として実装している（8-4章） |
+| 削除（F8。伝票の取消） | **実装済み**。読み込んだ既存売上を`SalesService.CancelSlipAsync`で取消す。編集ロック中は無効 | 物理削除はせず、`is_deleted`で取消を表す（8-4章） |
 | 担当者 | **実装済み** | その売上自体の担当者を `sales.employee_code` に保存する（任意項目。受注入力画面と同じ入力方法・初期値）。受注を参照して売上化するときは受注の担当者を引き継ぐ。1つの売上に複数の受注を読み込んだ場合は、最初に読み込んだ受注の担当者を採用し、2件目以降で担当者が異なれば値を変えずにステータスバーへ警告を出す。受注側が未設定なら得意先の営業担当（初期値）のままにする。納品書には印字しない |
 | 摘要・行摘要 | **実装済み** | `sales.slip_remarks`／`line_remarks`に保存する |
 
@@ -187,14 +190,16 @@
 
 `orders.order_status`（未売上／一部売上／売上完了／中止）と`sales_confirmed_quantity`を更新する処理は、サービス層（`OrderStatusService`）が担う。売上登録・取消からの呼び出しは8-1章、受注入力画面の既存受注の読み込みと中止(F8)は5章・8章・24章を参照。
 
-### 決定事項
+### 仕様
 
-1. **中止（`OrderStatus.Cancelled`）の解除は実装しない。** `docs/product-spec.md`の遷移定義どおり、中止は終端状態とする（誤って中止した場合は新規に受注を入力し直す）。
-2. **中止の操作単位は伝票単位のみ。** 明細行単位の中止APIは作らない（業務上の失注・キャンセルは伝票丸ごとが通常のため）。
+1. **中止（`OrderStatus.Cancelled`）は終端状態で、解除しない**（`docs/product-spec.md`の遷移定義。誤って中止した場合は新規に受注を入力し直す）。
+2. **中止の操作単位は伝票単位のみ。** 明細行単位の中止APIは無い。
+
+判断理由は `docs/decisions.md` の「編集ロック・取消」節（受注）。
 
 ### 実装構成
 
-- **`src/bmcs_app.Domain/Calculations/OrderStatusCalculator.cs`**: `Determine(orderQuantity, salesConfirmedQuantity)` で状態を判定する純粋関数。副作用なし。`Cancelled`はここでは導出しない（決定1）。
+- **`src/bmcs_app.Domain/Calculations/OrderStatusCalculator.cs`**: `Determine(orderQuantity, salesConfirmedQuantity)` で状態を判定する純粋関数。副作用なし。`Cancelled`はここでは導出しない（中止は終端状態のため）。
 - **`src/bmcs_app.Application/Order/OrderStatusService.cs`**: 新規登録専用の`OrderService`とは責務を分ける。
   - `ApplySalesQuantityDeltasAsync`: 正のデルタ＝売上化、負のデルタ＝売上取消（逆遷移）を1メソッドで扱う。**トランザクションを開始せず`SaveChangesAsync`も呼ばない**（呼び出し元の売上登録・取消ユースケースが、伝票登録と同一の`SaveChangesAsync`1回に含めて保存する。`docs/architecture.md`6章）。呼び出し時に明示トランザクションが開始されていなければ`InvalidOperationException`（`SlipNumberSequenceCommand`と同じ理由）。受注数量超過・マイナス残・中止済み行への売上化・存在しない行・デルタの重複指定は`OrderOperationException`。
   - `CancelSlipAsync`: 伝票単位の中止。単独のユースケースとして`SaveChangesAsync`を1回呼ぶ。売上完了済みの明細行を含む受注・既に中止済みの受注は`OrderOperationException`。`SalesConfirmedQuantity`は変更しない（分納済みの実績を残す）。
@@ -206,13 +211,13 @@
 ## 8. 売上入力画面の拡張
 
 売上入力画面は「受注からの売上確定」「返品・値引」「過去伝票の複写」「既存伝票の訂正・取消」を扱う。
-受注入力画面（4-3）も「既存受注の読み込み」と「中止（F8）」を扱う（7章）。
+受注入力画面（5章）も「既存受注の読み込み」と「中止（F8）」を扱う（7章）。
 
 ### 8-0. 共通の前提: 伝票検索モーダル
 
 受注No.／売上No.の検索には、`CustomerSearchDialog`と同じ作りの共通モーダルを1つ使う
 （`src/bmcs_app/Views/Common/SlipSearchDialog.xaml`／`ViewModels/Common/SlipSearchDialogViewModel.cs`）。
-受注用・売上用の画面を別々に作らず、`SlipSearchTarget`（`Order`／`Sales`）で対象を切り替える。
+伝票の種類ごとに画面を作らず、`SlipSearchTarget`（受注・売上・明細請求書・入金・明細入金）で対象を切り替える。
 全件ロード後にメモリで絞り込む方式（`CustomerSearchDialogViewModel.ApplyFilter`と同じ）。
 選択結果は**伝票番号の文字列のみ**を返し、実体の読み込みは呼び出し元が自分のクエリサービス
 （`SalesQueryService`／`OrderQueryService`。いずれも伝票単位にサマリ化した検索結果を返す）で行う。
@@ -238,45 +243,42 @@
   `SalesService.CheckSlipDateAgainstOrdersAsync`（新規登録・訂正の入口が拒否し、売上入力画面は
   保存前に同じ判定でメッセージを出す）。受注に紐づく行が無い都度売上は対象外。複数の受注を読み込んだ
   伝票は、最も新しい受注日が下限になる。
-- **受注入力画面の配線**: 受注No.欄から既存受注を読み込める（訂正は24章）。
-  削除(F8)は`OrderStatusService.CancelSlipAsync`に配線され、受注状態バッジも読込内容に追従する。
+- **受注入力画面**: 受注No.欄から既存受注を読み込める（訂正は24章）。
+  中止（F8）は`OrderStatusService.CancelSlipAsync`による伝票単位の中止（7章）で、受注状態バッジも読込内容に追従する。
 
 #### 中止済み受注への負のデルタ
 
 `OrderStatusService.ApplySalesQuantityDeltasAsync`は、`OrderStatus.Cancelled`の明細行への
 **正のデルタ（売上化）は拒否するが、負のデルタ（売上取消）は許可する**。
-「一部売上化 → 受注を中止 → その売上を後から訂正・取消する」という順序が起こり得るため、
-負のデルタまで一律拒否すると売上側の取消が永久にできなくなるからである。
 状態は`Cancelled`のまま維持し、`未売上`／`一部売上`へは戻さない
 （中止は終端状態。`docs/product-spec.md`）。
+
+判断理由は `docs/decisions.md` の「編集ロック・取消」節（受注・返品・値引）。
 
 ### 8-2. 返品・値引
 
 マイナス数量・マイナス金額＋伝票区分カラム（`slip_type`）で表す。
 
 - **`sales.slip_type`は明細行ごとに選択する**。同一伝票内に売上行と値引行を混在できる。
-- **値引行も商品コードは必須**とする（値引専用の擬似商品コードは作らない）。税率・
-  税種別区分がその商品から決まるのはインボイス制度上も正しいため。
+- **値引行も商品コードは必須**とする（値引専用の擬似商品コードは作らない）。
 - `src/bmcs_app.Domain/Calculations/SalesSlipTypeRules.cs`に正規化ロジックを1箇所へ集約する。
   - `NormalizeQuantity`: ユーザーは常に正の数量を入力し、符号は区分（売上／返品／値引）から
     機械的に決まる。
-  - `NormalizeCostPrice`: **値引の原価は常に0**（現品の移動を伴わないため）。返品は商品原価を
-    そのまま使う（返品時も原価をマイナス計上することで、元の売上の粗利影響をちょうど打ち消す）。
-    `SlipLineViewModel.CostPrice`自体は破壊的に書き換えない（値引→売上と往復させても原価を
-    失わないようにするため）。正規化は粗利計算・保存時の2箇所の境界でのみ適用する。
+  - `NormalizeCostPrice`: **値引の原価は常に0**。返品は商品原価をそのまま使う（原価もマイナス計上）。
+    `SlipLineViewModel.CostPrice`自体は書き換えず、正規化は粗利計算・保存時の2箇所の境界でのみ適用する。
 - `SalesService.CreateAsync`／`UpdateAsync`は保存前に次の2つを検証する。
   - `Math.Sign(Quantity) == Math.Sign(Amount)`（数量と金額の符号が一致しない行は
-    `SalesOperationException`。正規化はViewModel側の責務であり、Application層は
-    整合性を検証するだけで黙って書き換えない）。
+    `SalesOperationException`。Application層は検証するだけで書き換えない）。
   - 返品・値引行に受注紐付けがないこと（8-1参照）。
 - `ConsumptionTaxCalculator`はマイナス金額を網羅している
   （`TaxRounding.RoundToYen`が絶対値で丸めて符号を戻す）。
 - `ProductHistoryQueryService.SearchAsync`は`!IsDeleted && SlipType == SlipType.Sales`の
-  行だけを対象とする。返品・値引行や論理削除された行（8-4）が、商品検索モーダルの
-  「過去の取引履歴から」タブに単価候補として現れないようにするため。
+  行だけを対象とする（返品・値引行や論理削除された行〔8-4〕は単価候補に出さない）。
 - 明細行UI（`SlipLineControl.xaml`）は区分列（幅68、`EnumDisplayConverter`で表示）を持つ。
-  `orders`には伝票区分の概念がないため、受注入力画面では列を非表示にする
-  （`SlipLineViewModel.IsSlipTypeVisible`をホストが画面単位で設定）。
+  `orders`には伝票区分の概念がないため、受注入力画面では区分欄を表示しない（列幅は売上入力と揃える。
+  `SlipLineViewModel.IsSlipTypeVisible`をホストが画面単位で設定）。
+
+判断理由は `docs/decisions.md` の「編集ロック・取消」節（返品・値引）。
 
 ### 8-3. 過去伝票の複写入力
 
@@ -299,7 +301,7 @@
   4. 既存行は**ホワイトリスト方式**で上書き可能な列だけコピーする（伝票日付・得意先名・区分・
      商品・数量・単価・金額・原価・税種別・税率・受注リンク・摘要）。**得意先コード・税区分・
      請求/消込関連の状態カラム・監査列は対象外**（`BillingNumber`は`CreateAsync`だけが
-     無条件にNULLを設定する方針を維持し、`UpdateAsync`は一切触らない）。
+     無条件にNULLを設定し、`UpdateAsync`は一切触らない）。
   5. 読込時にあったが今回の一覧にない行は`IsDeleted=true`（物理削除しない）。
      新規追加行は現在の最大行番号+1を採番する（主キーが(伝票番号,行番号)のため、
      既存行の番号は詰め直さない）。
@@ -312,8 +314,7 @@
      `Assign`を呼ばない（`CancelSlipAsync`と同じ状態になるため）。
 - `SalesService.CancelSlipAsync`: 伝票取消。全明細行を`IsDeleted=true`にし、受注デルタを
   負方向に戻す。ロック判定・排他制御は`UpdateAsync`と同じ。伝票の取消は`is_deleted`で表す
-  （`docs/database-schema.md` 2.8節。取消も直接修正としつつ、物理削除しないという
-  方針と整合させるため`is_deleted`方式とする）。
+  （`docs/database-schema.md` 2.8節）。
 - **編集ロック判定**（`SalesEditLockEvaluator`。Domain純粋関数＋`SalesEditLockService`が
   `monthly_closings`／`detail_invoice_sales_lines`を照会）は`docs/product-spec.md` 共通業務ルール5の
   4条件のいずれかに該当する場合にロックとする。①`billing_number`が確定済み請求を指す（請求締め）
@@ -325,9 +326,8 @@
   提供する。伝票種別ごとに書かない。
 - 売上入力画面: 売上No.欄を入力可能とし（`Space`で検索モーダル、`Return`で直接読込）、
   請求状態・消込状態の表示は実際の値にバインドし、編集ロック中は保存・削除を無効化して
-  理由をステータスバーに表示する。削除(F8)は`CancelSlipAsync`に配線される。
-  **前／次ナビゲーションは伝票検索モーダルで代替できるため実装しない**（一覧を
-  キャッシュする方式は採らない）。担当者は `sales.employee_code` に保存する
+  理由をステータスバーに表示する。削除（F8。伝票の取消）は`CancelSlipAsync`を呼ぶ。
+  前／次ナビゲーションは6章のとおり。担当者は `sales.employee_code` に保存する
   （得意先の営業担当が初期値。修正可。受注からの売上化では受注の担当者を引き継ぐ）。
 
 ---
@@ -352,12 +352,8 @@
 | 売上（`sales`） | なし | 締め日 | `billing_number IS NULL`（集計済みマーカー） |
 | 入金（`receipts`） | 前回確定`billings`の締め日 + 1日 | 締め日 | 期間で区切る |
 
-この非対称はデータモデルから必然的に導かれる。`receipt_allocations.billing_number`は「充当先の請求データ」
-であり、入金入力が**過去の**請求へ古い順に充当したときに設定される値のため、締め処理
-の「集計済み」マーカーとして上書きすることができない。したがって入金は期間で区切るしかない。
-
-売上に下限を設けないのは締め漏れを防ぐため。前回締め日より前の日付で後から登録された売上も、
-未請求である限り次回の締めで必ず拾われる。
+前回締め日より前の日付で後から登録された売上も、未請求である限り次回の締めで拾われる。
+判断理由は `docs/decisions.md` の「締め・請求・月次」節。
 
 **残存リスク（既知・許容）**: 前回締め日より前の日付で**後から登録された入金**は、どの締めの
 期間にも入らず永久に拾われない。対処は締め解除（10章）→再締め。
@@ -379,9 +375,7 @@ current_billing_amount = previous_balance - receipt_amount + sales_amount + tax_
   （`docs/database-schema.md` 2.8節）。
 - `sales_amount`／`tax_amount`／税率別内訳5カラムは9-4の税額計算から得る。
 
-### 9-4. 税額計算 ― 既存の`ConsumptionTaxCalculator`を税単位で使い分ける
-
-新しい計算ロジックは追加せず、既存のメソッドをそのまま使う。
+### 9-4. 税額計算 ― `ConsumptionTaxCalculator`を税単位で使い分ける
 
 | `tax_unit` | 使うメソッド |
 |---|---|
@@ -403,9 +397,9 @@ current_billing_amount = previous_balance - receipt_amount + sales_amount + tax_
 `closing_year_month`の確定済み`billings`が既にある場合も拒否する（締め順序の逆転防止）。
 
 **DB側**: フィルタ付き一意インデックス`UQ_billings_customer_closing_ym_confirmed`
-（`ON billing (customer_code, closing_year_month) WHERE billing_status = 1 AND is_deleted = 0`。
-`scripts/013_add_billing_confirmed_unique_index.sql`）。解除済み（`billing_status = 2`）は対象外
-なので、締め解除→再締めで新番号を採番する運用（10章）を壊さない。
+（`ON billings (customer_code, closing_year_month) WHERE billing_status = 1 AND is_deleted = 0`）。
+解除済み（`billing_status = 2`）は対象外なので、締め解除→再締めで新番号を採番できる（10章）。
+判断理由は `docs/decisions.md` の「締め・請求・月次」節。
 
 ### 9-6. 締め対象にしない得意先
 
@@ -418,9 +412,8 @@ current_billing_amount = previous_balance - receipt_amount + sales_amount + tax_
 
 - `src/bmcs_app.Application/Billing/BillingClosingService.cs`が本体。得意先ごとの集計を
   1つのprivateメソッドに集約し、`PreviewAsync`（保存しない読み取り専用の事前確認）・
-  `ConfirmAsync`（同条件で再集計してから確定）の両方から呼ぶ（「金額を出す経路を
-  1本にする」方針）。`ConfirmAsync`はプレビュー結果を引数に取らない
-  （プレビューと確定の間に他ユーザーが伝票を登録しても古い集計値で確定しないため）。
+  `ConfirmAsync`（同条件で再集計してから確定）の両方から呼ぶ（金額を出す経路を1本にする）。
+  `ConfirmAsync`はプレビュー結果を引数に取らない（判断理由は `docs/decisions.md` の「締め・請求・月次」節）。
   `PreviewAsync`は請求締め処理画面からは呼ばれず、結合テストの検証でのみ使われる。
 - トランザクション境界は`docs/architecture.md` 6章のとおり。伝票番号（`SlipNumberKind.Billing`）
   の採番が複数得意先分必要になるため明示トランザクションで包み、`SaveChangesAsync`は最後に
@@ -431,34 +424,31 @@ current_billing_amount = previous_balance - receipt_amount + sales_amount + tax_
   ダイアログはラジオボタンで対象を選ぶ。①**締日**（得意先マスタに実在する`closing_day`から選択）
   ②**個別指定**（「得意先を選択...」で`ClosingCustomerSelectDialog`を開き、締め得意先の請求集約先
   から選択。選ばれた得意先だけを一覧し、「得意先検索」で既存の得意先検索ダイアログから1件ずつ追加する。`BillingClosingService.ConfirmAsync(customerCodes, closingDate)`）。請求日（締め切り日）も
-  ダイアログで指定する。対象年月は別入力にしない（請求日から導出できる冗長な入力になるため）。
+  ダイアログで指定する。対象年月は別入力にしない（請求日から導出する）。
   実行に成功するとダイアログを閉じ、メイン画面がその請求日の確定済み一覧を表示する。
   月次締め（29章）は全得意先一括のためこの対象選択とは無関係。
 
 ### 9-7. 一覧＝確定済み請求データの照会（請求書の再印刷）
 
 **一覧は「これから締めたらどうなるか」の集計プレビューではなく、`billings`に実在する確定済み
-請求データを請求日（`billing_date`）だけで抽出したもの。** 締め日区分は抽出条件に使わない
-（`billings`に締め日区分を保持する列が無いため）。抽出条件（`InvoiceService.GetByBillingDateAsync`）:
+請求データを請求日（`billing_date`）だけで抽出したもの。** 締め日区分は抽出条件に使わない。
+抽出条件（`InvoiceService.GetByBillingDateAsync`）:
 `billing_date`一致・`billing_status = 1`（確定）・`is_deleted = 0`。解除済み(`billing_status = 2`)は
-表示しない（同一得意先に解除済みの請求番号と再締めした請求番号が並び得るため、印刷対象の判別が
-つかなくなることを避ける）。未確定の請求日を選んだときは1件も表示しない。
+表示しない。未確定の請求日を選んだときは1件も表示しない。
 
-確定前の集計プレビューは持たない。画面を開き直すと`BillingClosingService.PreviewAsync`は
-「既にこの締め年月で確定済みです」というスキップ行（請求番号なし）を返すため、過去に締めた
-請求書を再照会・再印刷する手段を優先して、一覧は確定済み請求データの照会に限る。
+確定前の集計プレビューは持たない。
 締確定ダイアログの「締め実行」は実行前に確認ダイアログを挟む（`BillingReleaseViewModel`
-と同型。プレビューが無い分、何も見えない状態での即DB書き込みを避ける）。確認後の実行中は進捗バー（処理済み得意先数／対象得意先数）を表示し、キャンセル（Esc含む）を無効にする。
+と同型）。確認後の実行中は進捗バー（処理済み得意先数／対象得意先数）を表示し、キャンセル（Esc含む）を無効にする。
 
 一覧は拡張選択（`SelectionMode="Extended"`、Ctrl/Shiftクリック。チェックボックス列は持たない）
 で複数行を選べる。条件行の「すべて選択」「選択解除」ボタンで全行の選択・解除もできる
 （`ListView.SelectAll()`／`UnselectAll()`をコードビハインドから呼ぶ。選択状態はView→VM一方向同期のため）。選択した行はまとめて1つの`FixedDocument`に連結して
 1回のプレビューダイアログで印刷でき、これが請求書の再発行手段になる
 （`PagedReportDocumentBuilder.BuildInto`、`BillingClosingViewModel.PrintCommand`）。
-F11／ボタン／行のダブルクリック・Enter（`RowActivationBehavior`）のいずれからも「選択中の
-全行を印刷」で一貫させるため、`PrintCommand`はパラメータを取らない
-（選択の同期は`MultiSelectionBehavior`が担う。`ListBox.SelectedItems`は依存関係
-プロパティでないため直接バインドできないため）。
+F11／ボタン／行のダブルクリック・Enter（`RowActivationBehavior`）のいずれも「選択中の
+全行を印刷」になり、`PrintCommand`はパラメータを取らない（選択の同期は`MultiSelectionBehavior`が担う）。
+
+判断理由は `docs/decisions.md` の「帳票」節（請求締め処理画面の一覧）。
 
 ---
 
@@ -468,16 +458,14 @@ F11／ボタン／行のダブルクリック・Enter（`RowActivationBehavior`�
 `NULL`、`billing_status`（`BillingLinkStatus`）を未請求へ戻す。管理者権限のみの操作のため、
 請求締め処理（9章）とは別画面（別ウィンドウ）として提供する。
 
-**解除の指定単位は請求番号1件ではなく、請求日（`billing_date`）。** 請求締め処理（9章）が
-「締め日を指定して一括」確定するのと粒度を揃え、指定した請求日に確定済みの`billings`を
+**解除の指定単位は請求番号1件ではなく、請求日（`billing_date`）。** 指定した請求日に確定済みの`billings`を
 すべてまとめて解除する。`billing_date`は締める側が締め切り日を
-そのまま書いた値（9章）であり、締め1回を一意に指すキーとして使える。
+そのまま書いた値（9章）であり、締め1回を一意に指す。判断理由は `docs/decisions.md` の「締め・請求・月次」節。
 
 ### 10-1. 解除できる対象の制約 ― 締め順序の逆転防止と対になる制約
 
 **解除できるのは、同一得意先の確定済み`billings`のうち`closing_year_month`が最も新しいものに
-限る。** それより古いものを解除すると、より新しい確定済み`billings`が引き継いだ`previous_balance`
-の参照元が失われ、9-2の前回残高チェーンが破綻する。判定は9-5と対称で、
+限る。** 判定は9-5と対称で、
 「同一`customer_code`／`billing_status`＝確定／`is_deleted`＝偽のうち`closing_year_month`が
 最大のもの」を求め、それが解除対象自身でなければ拒否する（`BillingReleaseException`）。
 
@@ -500,8 +488,7 @@ F11／ボタン／行のダブルクリック・Enter（`RowActivationBehavior`�
   `ReleaseByBillingDateAsync`は9章の`ConfirmAsync`と同じく明示トランザクションで包み、
   対象全件の`BlockReason`を先に判定してから（1件でも非nullなら`SaveChangesAsync`前に
   例外を投げてロールバックする）、`billings`本体と紐付く`sales`行をまとめて同一トランザクション
-  内で更新する。締め順序の逆転判定は対象得意先分をまとめて1クエリで行う（得意先ごとに
-  都度問い合わせるN+1を避ける）。
+  内で更新する。締め順序の逆転判定は対象得意先分をまとめて1クエリで行う。
 - **充当済みの入金（`receipt_allocations`）は解除時に付け替えない**（16章「既知の限界」）。
   解除で外れた売上行の消込キャッシュ列は`SettlementService.RecalculateForBillingGroupAsync`で
   未消込へ戻す。
@@ -512,7 +499,7 @@ F11／ボタン／行のダブルクリック・Enter（`RowActivationBehavior`�
   1件でもあれば「解除実行」（F8）を無効化する。取消系の操作のため、実行前に得意先マスタの
   無効化と同様の確認ダイアログ（Yes/No）を挟む。解除成功後は画面を起動直後の状態へ戻す
   （`docs/product-spec.md` UI/UX節「登録後のリセット」）。
-- 権限判定（管理者専用）は、メニュー単位（`scripts/014_seed_menu_structure.sql`で本画面を権限レベル9に設定。14-4）で行う。画面内アクション単位の権限チェックは持たない。
+- 権限判定（管理者専用）は、メニュー単位（メニュー構成マスタで権限レベル9。14-4）で行う。画面内アクション単位の権限チェックは持たない。
 
 ---
 
@@ -525,9 +512,8 @@ F11／ボタン／行のダブルクリック・Enter（`RowActivationBehavior`�
 
 共通業務ルール2（`docs/product-spec.md`）のとおり、対象条件は**未請求かつ消込完了でない**
 売上明細行（`tax_unit = 3`）。「未請求」の判定は`sales.billing_status`（キャッシュ）ではなく
-**`detail_invoice_sales_lines`に連携行が存在しないこと**で行う。締め請求（`billing_number`）とは
-異なり、明細請求は連携テーブルの有無が唯一の正であり、`billing_status`はその写しに過ぎないため
-（万一両者が食い違っても、連携行が無い行は候補に出て再請求でき、自己修復になる）。
+**`detail_invoice_sales_lines`に連携行が存在しないこと**で行う（`billing_status`はその写し）。
+判断理由は `docs/decisions.md` の「締め・請求・月次」節。
 
 この抽出条件は`DetailInvoiceService.BuildCandidateQuery`（private）に1本化し、画面表示用の
 `GetCandidatesAsync`と、発行時にトランザクション内で再確認する`IssueAsync`の両方から使う
@@ -545,8 +531,8 @@ F11／ボタン／行のダブルクリック・Enter（`RowActivationBehavior`�
 
 二重請求防止は`detail_invoice_sales_lines`のDB側UNIQUE制約（`UQ_detail_invoice_sales_lines_sales_line`）
 とアプリ側の事前チェック（11-1の対象条件クエリを発行直前にトランザクション内で再実行）の二段構え。
-`detail_invoice_sales_lines`はrowversionを持たない（行の追加・削除のみで更新が無いテーブルのため）
-ので、この再確認とDB側のUNIQUE制約が排他制御の担保になる（`docs/architecture.md` 9章）。
+`detail_invoice_sales_lines`はrowversionを持たず、この再確認とDB側のUNIQUE制約が排他制御の担保になる
+（`docs/architecture.md` 9章）。
 
 **`tax_unit = 3`の締め請求データ（`sales.billing_number`）は常にNULLのまま。** `CK_sales_billing_number_by_tax_unit`
 により内税明細単位は締め請求データを持てないため、発行時に更新するのは`sales.billing_status`
@@ -560,38 +546,33 @@ F11／ボタン／行のダブルクリック・Enter（`RowActivationBehavior`�
   伝票番号の採番（`SlipNumberKind.DetailInvoice`）を伴うため明示トランザクションで包む
   （`docs/architecture.md` 6章）。
 - 画面（`Views/Billing/DetailInvoiceIssueWindow.xaml`／`ViewModels/Billing/DetailInvoiceIssueViewModel.cs`）
-  は左＝取込候補／右＝請求書明細の2ペイン構成。一覧は`ListView`＋`GridView`（本プロジェクトの
-  既存画面が一貫して使う一覧パターン。`DataGrid`は使わない）で、候補行↔明細行の移動は
+  は左＝取込候補／右＝請求書明細の2ペイン構成。一覧は`ListView`＋`GridView`で、候補行↔明細行の移動は
   `RowActivationBehavior`によるEnter／ダブルクリックと、同じコマンドを再利用する「選択した行を
   追加 ▶」／「◀ 除外」ボタンの両方から行える。
-- 一覧画面は持たず、明細請求書No.を直接入力してEnterで既存分を読み込む方式（得意先／商品マスタ・
-  締め解除処理と同じコード直接入力方式）。明細請求書No.欄でSpaceを押すと検索モーダルを開ける
-  （15-3章）。既存分を読み込んだ場合は読み取り専用表示にする。`detail_invoices`は「発行済／取消」
-  の2状態で訂正の概念が無いため（訂正は12章の取消→再発行で行う）。
-- 宛名（`addressee_name`）は得意先コード確定時に得意先名を初期値として転記し、手入力で
-  上書き可能にする（他のジャーナル系画面と同じ「名称欄を直接書き換える」
-  方式だが、`detail_invoices`は`customer_name`（得意先マスタのスナップショット）と
-  `addressee_name`（印字用宛名）を別カラムで持つため、本画面では宛名専用の入力欄として分離している）。
+- 一覧画面は持たず、明細請求書No.を直接入力してEnterで既存分を読み込む方式（得意先／商品マスタと
+  同じコード直接入力方式）。明細請求書No.欄でSpaceを押すと検索モーダルを開ける
+  （15-2章）。既存分を読み込んだ場合は読み取り専用表示にする（訂正は12章の取消→再発行で行う）。
+- 宛名（`addressee_name`）は宛名専用の入力欄で、得意先コード確定時に得意先名を初期値として転記し、
+  手入力で上書きできる。
 - 発行成功後は完了メッセージを出して画面を起動直後の状態に戻す（`docs/product-spec.md` UI/UX節
   「登録後のリセット」）。
 - 削除 (F8) は明細請求書の取消（12章）、印刷 (F11) は明細請求書の印刷（23章）で、いずれも
   ツールバーとキーバインドから使える。
-- 前後の請求書ナビゲーション・登録件数表示・上書き保存（Upsert）は持たない。前項および「一覧を持たずコード直接入力」という既存画面の統一パターンを
-  優先するため。
+- 前後の請求書ナビゲーション・登録件数表示・上書き保存（Upsert）は持たない。
+
+判断理由は `docs/decisions.md` の「締め・請求・月次」節（明細請求書）。
 
 ---
 
 ## 12. 明細請求書の取消
 
 11章（発行）と対になる、明細請求書の取消。別画面にはせず、11章の画面（`DetailInvoiceIssueWindow`）
-の「削除 (F8)」に配線している。別画面分離を要求しているのは締め解除処理・月次締め解除処理
-（管理者権限のみの操作）に限られ、明細請求書の取消は対象に含まれないため。
+の「削除 (F8)」で行う。判断理由は `docs/decisions.md` の「締め・請求・月次」節。
 
 ### 12-1. 連携行は物理削除する
 
 `docs/database-schema.md` 2.14節のとおり、取消では`detail_invoice_sales_lines`の該当行を
-**物理削除**する（このテーブルが`row_version`を持たないのは行の追加・削除しか発生しない前提
-のため）。ヘッダー（`detail_invoices`）は物理削除せず`invoice_status`を取消済（`2`）にし
+**物理削除**する。ヘッダー（`detail_invoices`）は物理削除せず`invoice_status`を取消済（`2`）にし
 `cancelled_at`／`cancelled_by`を立てるだけに留める（締め解除と同じ非破壊方式）。
 
 連携行を削除すると、`DetailInvoiceService.BuildCandidateQuery`（11-1節）の
@@ -604,19 +585,17 @@ F11／ボタン／行のダブルクリック・Enter（`RowActivationBehavior`�
 
 ### 12-2. 取消の拒否条件（二重取消の防止に加えて2つ）
 
-締め解除（10章）と異なり、明細請求書には繰越残高の概念が無いため**締め順序の制約は無い**
-（どの明細請求書も他の明細請求書の集計に依存しない）。一方で明細請求書は入金と直接結びつくため、
-以下の場合は取消を拒否する。
+締め解除（10章）と異なり、**締め順序の制約は無い**。以下の場合は取消を拒否する。
 
 1. **連携先の売上明細行に消込済み（一部消込・消込完了のいずれか）の行が含まれる場合。**
-   取消して未請求に戻すと、入金済みなのに未請求という業務上あり得ない状態になるため。
-2. **この明細請求書を指定した明細入金（`detail_receipt.target_type=2`）が存在する場合。**
-   取消すると入金の充当先が宙に浮くため（`FK_detail_receipts_detail_invoices`）。
+2. **この明細請求書を指定した明細入金（`detail_receipt.target_type=2`）が存在する場合**
+   （`FK_detail_receipts_detail_invoices`）。
 
 排他制御はヘッダーの`RowVersion`（`DetailInvoice : AuditableEntity`）に委ね、`SaveChangesAsync`の
-`DbUpdateConcurrencyException`を`DetailInvoiceException`へ変換する。複数明細行の伝票向けの
-`SlipConcurrencyGuard`（`docs/architecture.md` 9章）は、連携行が単純な追加・削除しかしない
-本ユースケースには使わない。
+`DbUpdateConcurrencyException`を`DetailInvoiceException`へ変換する。`SlipConcurrencyGuard`
+（`docs/architecture.md` 9章）は使わない。
+
+判断理由は `docs/decisions.md` の「締め・請求・月次」節（拒否条件）・「トランザクション・採番・非同期」節（排他）。
 
 ### 12-3. 実装
 
@@ -624,7 +603,7 @@ F11／ボタン／行のダブルクリック・Enter（`RowActivationBehavior`�
   ヘッダー取得→取消済みチェック→明細入金ガード→連携行・売上行取得→消込済みチェック→
   ヘッダー更新・連携行削除・売上行の`BillingStatus`復帰→保存、の順で明示トランザクション内で行う。
 - 画面（`DetailInvoiceIssueViewModel`）: 既存分読込時に`LoadedInvoiceStatus`を保持し、
-  取消(F8)は`IsExistingLoaded && LoadedInvoiceStatus == Issued`のときだけ有効（取消済み・新規時は
+  削除（F8。明細請求書の取消）は`IsExistingLoaded && LoadedInvoiceStatus == Issued`のときだけ有効（取消済み・新規時は
   無効）。実行前に`MessageBox`でYes/No確認（締め解除と同じ取消系操作の既定パターン）。
   成功後は画面を起動直後の状態に戻す（`docs/product-spec.md` UI/UX節「登録後のリセット」）。
 
@@ -657,14 +636,7 @@ F11／ボタン／行のダブルクリック・Enter（`RowActivationBehavior`�
 （`docs/product-spec.md`共通業務ルール5・`docs/database-schema.md` 1章）。
 ②は、いずれかの明細行が`detail_invoice_sales_lines`に連携していることを指す。
 
-②が必要なのは、`tax_unit=3`の`billing_number`が`CK_sales_billing_number_by_tax_unit`により
-常にNULLのため①が都度得意先には決して発火せず、明細請求書を発行済みでも売上入力画面から自由に
-訂正・取消できてしまうため。その場合は次の不整合が生じる。
-
-- `detail_invoices`ヘッダーの確定金額（スナップショット）が実データと乖離する。
-- 訂正で行を論理削除しても`detail_invoice_sales_lines`の連携行は残り、`IsDeleted=true`の売上を
-  指し続ける（`DetailInvoiceService.GetByNumberAsync`は`!IsDeleted`で絞っていないため、その行を
-  明細として表示し続ける）。
+②が必要な理由は `docs/decisions.md` の「編集ロック・取消」節（売上の編集ロック）。
 
 DBアクセス（`detail_invoice_sales_lines`の存在確認）は`SalesEditLockService.EvaluateAsync`が
 行い、判定ロジック自体は純粋関数（`SalesEditLockEvaluator.Evaluate`）のまま維持する。
@@ -685,9 +657,8 @@ EF Coreの例外型を漏らさない」と規定している。`BillingClosingS
 `DetailInvoiceIssueViewModel`）は業務例外に加えて`catch (Exception)`のフォールバックを持つ
 （`SalesEntryViewModel`／`OrderEntryViewModel`と同じ形）。fire-and-forgetで呼ぶ
 `BillingClosingViewModel`の`_ = RefreshAsync()`（9-7節参照）と
-`DetailInvoiceIssueViewModel`の`_ = ApplyCustomerAsync(...)`は、例外が呼び出し元で観測されず
-`TaskScheduler.UnobservedTaskException`（ログのみ・UI通知なし）に落ち一覧が黙って古いままに
-なるため、各メソッド内部でtry/catchして処理する。
+`DetailInvoiceIssueViewModel`の`_ = ApplyCustomerAsync(...)`は、各メソッド内部でtry/catchして処理する
+（判断理由は `docs/decisions.md` の「トランザクション・採番・非同期」節）。
 
 ### 13-4. 既知の制約（対応しない）
 
@@ -697,10 +668,7 @@ EF Coreの例外型を漏らさない」と規定している。`BillingClosingS
 **`sales.billing_status`とリンクの一致にDB側の防波堤は持たない。**
 `billing_status`（請求済／未請求）と実際の紐付け（`tax_unit`1/2は`billing_number`、
 `tax_unit=3`は`detail_invoice_sales_lines`の存在）の一致は、アプリのトランザクションだけが
-担保しており、DB側のCHECK制約は無い。二重請求側（`UQ_detail_invoice_sales_lines_sales_line`）・
-二重締め側（`UQ_billings_customer_closing_ym_confirmed`）はDB側の最終防衛線を持つのと非対称だが、
-`tax_unit=3`側は連携テーブルの存在確認が必要でCHECK制約として書けないため、`tax_unit`1/2側だけ
-追加しても非対称が残る。このためDB制約は追加しない。
+担保しており、DB側のCHECK制約は無い（判断理由は `docs/decisions.md` の「締め・請求・月次」節）。
 
 ---
 
@@ -721,13 +689,12 @@ EF Coreの例外型を漏らさない」と規定している。`BillingClosingS
 
 「メニューマスタ管理」画面（管理者専用、`screen_key="menu_master"`、`MenuMasterWindow`／`MenuMasterViewModel`、
 更新は`MenuService.UpdateAsync`）から編集できるのは、既存項目の**表示名・表示順・必要権限レベル（子のみ）**
-だけ。項目の追加・削除、`screen_key`・親子関係の変更は画面から行わず、
-`scripts/`のSQLへ直接記述する運用（`screen_key`は`OpenMenuItemCommand`の`switch`に対応するコードが要るため）。
+だけ。項目の追加・削除、`screen_key`・親子関係の変更は画面から行わず、`scripts/`の新しい連番SQLで該当行だけを
+INSERT／UPDATEする（`menus`を全件削除して投入し直さない）。
 更新は`row_version`による楽観的排他で、変更はメインメニューの次回起動時に反映される。
 `menus.is_default_expanded`（初期展開）はタイル型では使わないため画面から編集せず、DBの列だけ残している。
-`014`を再適用すると画面での編集内容は`014`の値に戻る。
-実データは`scripts/014_seed_menu_structure.sql`が投入する（開発用テストデータの
-`scripts/seed_dev_data.sql`とは分離。menuは実運用でも使う本物の構成データのため）。
+メニューの構成データは開発用テストデータ（`scripts/seed_dev_data.sql`）とは別のSQLで投入する。
+判断理由は `docs/decisions.md` の「元帳・画面」節。
 
 ### 14-3. 階層・権限フィルタの実装
 
@@ -748,16 +715,12 @@ EF Coreの例外型を漏らさない」と規定している。`BillingClosingS
 
 ### 14-4. 実装済み画面のみを対象にする
 
-メニューには実装済みの画面だけを登録し、画面を実装するたびに`scripts/014_seed_menu_structure.sql`へ
-追記する。現在の構成は、受注・売上（受注入力・売上入力）／請求（請求締め処理・締め解除処理・
-明細請求書発行）／入金（入金入力・明細入金）／元帳（得意先元帳）／月次（月次締め処理・月次締め解除
-処理）／マスタ管理（得意先・商品・社員・銀行・入金方法・コピー機・得意先／商品／単価・掛率・仕入先・仕入先／商品／原価）／システム管理（プリンタ設定・メニューマスタ管理・クエリ実行・自社情報・消費税率マスタ管理・商品マスタExcel取込・得意先マスタExcel取込。前3つは`scripts/034`、自社情報は`scripts/037`でマスタ管理から移し、消費税率マスタ管理は`scripts/039`、商品マスタExcel取込は`scripts/045`、得意先マスタExcel取込は`scripts/046`で追加した）の各画面。
-受注・売上には納品書一括発行も含む（`scripts/028`で追加）。マスタ管理の得意先／商品／単価・掛率は`scripts/030`で追加し、`scripts/032`で単価・掛率の2メニューを1つにまとめた。仕入先は`scripts/041`、仕入先／商品／原価は`scripts/042`で追加した。データ横断検索は専用画面が未実装のためメニューに無い。
+メニューには、メニュー構成マスタ（`menus`）に登録した実装済みの画面だけを表示する（画面の一覧は1章）。
+データ横断検索は専用画面が未実装のためメニューに無い。
 
-権限レベルは、締め解除処理・月次締め解除処理（権限差を別画面として表現する対象）と
-社員マスタ・自社情報（機微な情報のため）・メニューマスタ管理を9（管理者専用）、それ以外を1（一般）とする。
-数値の重み付けは暫定の解釈であり、`scripts/014_seed_menu_structure.sql`の値を書き換えるだけで
-調整できる（コード変更は不要）。
+権限レベルは、締め解除処理・月次締め解除処理・社員マスタ・自社情報・メニューマスタ管理を9（管理者専用）、
+それ以外を1（一般）とする。権限レベルはメニューマスタ管理画面（14-2）で変更できる（コード変更は不要）。
+判断理由は `docs/decisions.md` の「編集ロック・取消」節（締め解除・月次締め解除）・「認証・監査」節（権限レベル9）。
 
 ---
 
@@ -769,21 +732,16 @@ EF Coreの例外型を漏らさない」と規定している。`BillingClosingS
 入金入力の4画面（入金入力の画面レイアウトも他3画面に合わせ「伝票No（左）→日付（右）」）。
 本章は実装方式を記す。
 
-### 15-2. フォーカス移動は ViewModel 起点の1機構に統一
+### 15-1. フォーカス移動は ViewModel 起点の1機構に統一
 
 `EnterKeyNavigationBehavior`（Enterをタブ相当として扱う添付ビヘイビア）は伝票No欄の
-ためには変更しない。「Enterに対する`KeyBinding`を持つTextBoxでは譲る」というガードに
-CanExecute判定を足す案は、`[RelayCommand]`が生成する`AsyncRelayCommand`が既定で実行中
-`CanExecute()`がfalseを返すため、非同期Lookupの実行中にEnterを二度押すとフォーカスが勝手に
-飛ぶ誤爆が起き、しかもこのビヘイビアは多数の画面に適用済みで得意先コード欄・商品コード欄など無関係な
-欄にまで波及するため採らない。
+ためには変更しない。
 
-代わりに`ViewModelBase`の`FocusRequested`イベント（`RequestFocus(string focusKey)`）と、
+`ViewModelBase`の`FocusRequested`イベント（`RequestFocus(string focusKey)`）と、
 `Behaviors/FocusBehavior.cs`の`FocusKey`添付プロパティを使う。伝票No欄で空欄`Enter`／読込成功の
 両方から同じ`RequestFocus(key)`を呼び、対応する`FocusKey`を持つ入力欄（売上入力→`"SlipDate"`、
-受注入力→`"OrderDate"`、明細請求書発行→`"IssueDate"`）へフォーカスを移す。XAMLの宣言順が
-「日付→伝票No」のため、`MoveFocus(FocusNavigationDirection.Next)`では日付欄に戻れない
-（タブ順の都合で別の欄に飛ぶ）。明示的なキー指定にしたのはこのため。
+受注入力→`"OrderDate"`、明細請求書発行→`"IssueDate"`）へフォーカスを移す。
+判断理由（不採用案を含む）は `docs/decisions.md` の「UI・入力・キーボード操作」節。
 
 売上入力の受注No.欄（受注からの売上確定）も同じパターンで、`FocusKey="CustomerCode"`
 （得意先コード欄）へ移動する。
@@ -791,22 +749,20 @@ CanExecute判定を足す案は、`[RelayCommand]`が生成する`AsyncRelayComm
 **例外**: 明細請求書発行で既存分を読み込んだ場合（`IsExistingLoaded = true`）は請求日付・得意先・
 宛名がすべて`IsReadOnly`になるため、フォーカスを請求書No欄に留める（`RequestFocus`を呼ばない）。
 
-### 15-3. 明細請求書の検索モーダル
+### 15-2. 明細請求書の検索モーダル
 
 明細請求書発行画面の`Space`キー伝票検索は、既存の汎用検索モーダル
 （`Views/Common/SlipSearchDialog.xaml`）を使う。
 
 - `SlipSearchTarget.DetailInvoice`を対象とする。
-- `DetailInvoiceService`（採番・発行・取消のコマンドサービス）に検索を足すと`SlipNumberService`等の
-  依存一式が付いてくるため、`SalesQueryService`/`OrderQueryService`と対称な
-  `DetailInvoiceQueryService.SearchAsync`（読み取り専用）が検索を担う。
-- 都度得意先は学校のクラス・先生単位など宛名（`AddresseeName`）で識別することが多いため、
-  **宛名でも検索できる**。`SlipSearchItem`の得意先名欄に得意先名と宛名が異なる場合
-  `"得意先名（宛名）"`の形で併記し、既存のキーワード一致ロジックを変更せずに宛名検索を成立させている。
+- 検索は`SalesQueryService`/`OrderQueryService`と対称な`DetailInvoiceQueryService.SearchAsync`
+  （読み取り専用）が担う（`DetailInvoiceService`には置かない。判断理由は `docs/decisions.md` の「アーキテクチャ・層構成」節）。
+- **宛名（`AddresseeName`）でも検索できる**。`SlipSearchItem`の得意先名欄に得意先名と宛名が異なる場合
+  `"得意先名（宛名）"`の形で併記し、共通のキーワード一致ロジックで宛名も検索対象にする
+  （判断理由は `docs/decisions.md` の「締め・請求・月次」節）。
 - 取消済み（`DetailInvoiceStatus.Cancelled`）も検索結果に含める（`GetByNumberAsync`と同じ扱い）。
 - `EnumDisplayConverter`が`DetailInvoiceStatus`を日本語（発行済／取消済）で表示する。
-- 明細請求書発行画面のルート`Grid`に`EnterKeyNavigationBehavior.IsEnabled="True"`を設定している
-  （他の2画面と揃え、請求日付欄でEnter確定できるようにする副次効果もある）。
+- 明細請求書発行画面のルート`Grid`に`EnterKeyNavigationBehavior.IsEnabled="True"`を設定する。
 
 ---
 
@@ -816,7 +772,7 @@ CanExecute判定を足す案は、`[RelayCommand]`が生成する`AsyncRelayComm
 入金データから導出して書き戻す。呼び出し元は売上訂正・取消、締め解除、入金入力（17章）・
 明細入金（18章）・入金の取消訂正（19章）の各ユースケース。
 
-### 16-1. 決定事項
+### 16-1. 仕様
 
 1. **消込対象額は売上明細行の`amount`をそのまま使う。** 請求単位・伝票単位（外税）は税抜
    金額、内税明細単位は税込金額（`amount`が既に税込）であり、消費税分は明細行レベルの
@@ -824,26 +780,19 @@ CanExecute判定を足す案は、`[RelayCommand]`が生成する`AsyncRelayComm
    入金すると両行とも消込完了になり、残1,000円（税額分）は行に載らない。
 2. **振込手数料差額（`fee_adjustment_amount`）は消込済金額に含める。** 売上明細行への
    充当額は`allocated_amount + fee_adjustment_amount`。入金側自身の充当状態
-   （`AllocationStatus`）の判定には含めない（実際に受け取った現金の消化状況を表すため）。
+   （`AllocationStatus`）の判定には含めない。
 3. **締め入金（`receipts`）は`billings`単位で充当するが、キャッシュ列は`sales`明細行にある。**
    `billing_number`へ充当した額を、その`billing_number`を持つ売上明細行へ伝票日付→伝票
    番号→行番号の古い順に配分する。
 
-### 16-2. アーキテクチャ: デルタ方式ではなく「得意先スコープの再計算方式」
+判断理由は `docs/decisions.md` の「入金・消込」節（配分アルゴリズム・消込対象額）。
 
-キャッシュ列は登録・取消・訂正のいずれでも実態と一致しなければならない。`OrderStatusService`の
-ようなデルタ方式（差分だけを適用する）ではドリフトを許す（訂正で充当先自体が変わるケースを
-追跡しきれない）。代わりに`SettlementService`は**入金データ（`receipts`／`receipt_allocations`／
-`detail_receipts`）から得意先単位で毎回全件再計算して書き戻す**（請求集約グループへの展開は28章）。
+### 16-2. アーキテクチャ: 得意先スコープの再計算方式
 
-スコープを「伝票」ではなく「得意先」にした理由:
-
-- `customer_code`は`sales`/`receipts`/`detail_receipts`いずれも伝票単位の値で、訂正でも
-  変わらない。訂正で充当先（`billing_number`等）が変わった場合、変更前・変更後の両方の
-  グループを自動的に再計算できる（差分追跡が不要になる）。
-- 都度得意先の「直接指定（`target_type=1`）」と「明細請求書経由（`target_type=2`）」の
-  合算が、得意先の全売上・全明細入金が同時に視界に入ることで単純なローカル計算になる。
-- 消込整合性レビュー（20章）が同じ関数を「実態」の定義として再利用できる。
+`SettlementService`は**入金データ（`receipts`／`receipt_allocations`／
+`detail_receipts`）から得意先単位で毎回全件再計算して書き戻す**（差分は適用しない。請求集約グループへの展開は28章）。
+消込整合性レビュー（20章）も同じ関数を「実態」の定義として使う。
+判断理由は `docs/decisions.md` の「入金・消込」節（消込の計算方式・スコープ）。
 
 公開メソッドは`SettlementService.RecalculateForBillingGroupAsync(string customerCode)`の
 1本のみ。得意先の`TaxUnit`で締め得意先向け（`RecalculateClosingAsync`）・都度得意先向け
@@ -858,13 +807,9 @@ CanExecute判定を足す案は、`[RelayCommand]`が生成する`AsyncRelayComm
 
 ### 16-3. 配分アルゴリズム（返品・値引の符号を正しく扱う）
 
-対象額（`amount`）はマイナス（返品・値引行）を含みうる。素朴な「マイナス行を先に全額
-充当し、その分を残額に戻す」方式は、入金が全く無い（`pool = 0`）場合でも返品行だけが
-消込完了になる事故を起こす（`SalesEditLockEvaluator`の編集ロック条件4・
-`DetailInvoiceService`の明細請求書候補除外に波及する実害がある）。
-
+対象額（`amount`）はマイナス（返品・値引行）を含みうる。
 `SettlementAllocator.Allocate`（`src/bmcs_app.Domain/Calculations/`）は次の3分岐で、
-この事故を起こさずに全額充当・過入金・不足の各ケースを扱う。
+全額充当・過入金・不足の各ケースを扱う（判断理由は `docs/decisions.md` の「入金・消込」節）。
 
 1. `pool == 0` → 全行0。
 2. 対象額の合計（`netTarget`）が`pool`と同符号かつ`|pool| >= |netTarget|` → 各行を
@@ -872,15 +817,14 @@ CanExecute判定を足す案は、`[RelayCommand]`が生成する`AsyncRelayComm
    載せない）。
 3. それ以外（不足） → `pool`と同符号の行だけに、呼び出し元が整列した順（伝票日付→
    伝票番号→行番号の古い順）で`min(残額, 残対象額)`を配分する。符号が異なる行は0の
-   まま据え置く（返品行を消し込むには全額充当が必要という業務上の前提と一致する安全側
-   の挙動）。
+   まま据え置く（返品行を消し込むには全額充当が必要）。
 
 ### 16-4. 直接指定と明細請求書経由の合算順序
 
 都度得意先（内税明細単位）の売上明細行は、明細入金の「直接指定」と「明細請求書経由」の
 両方から同時に充当されうる（`docs/database-schema.md` 2.11節）。`RecalculateDetailAsync`
 は**直接指定分を先に確定し、残額（`amount - 直接充当額`）を明細請求書経由の配分に回す**
-（名指しした明示的な指示を、システムが行う配分（導出）より優先する）。
+（判断理由は `docs/decisions.md` の「入金・消込」節）。
 
 ### 16-5. トランザクション境界と監査列
 
@@ -892,24 +836,15 @@ CanExecute判定を足す案は、`[RelayCommand]`が生成する`AsyncRelayComm
 されていない場合は`InvalidOperationException`を投げる（`SlipNumberService.NextAsync`と同じ
 アサーション）。
 
-キャッシュ再計算は**値が実際に変わった行だけ**をModifiedにする（`SlipConcurrencyGuard.
-TouchAll`とは逆方針。`TouchAll`は編集中の1伝票に対する意図的な照合強制だが、再計算は
-得意先の全行に及ぶ派生更新であり、全行を対象にすると無関係な伝票を編集中の別ユーザーを
-不要に弾いてしまう。`docs/architecture.md` 9章参照）。
+キャッシュ再計算は**値が実際に変わった行だけ**をModifiedにする（`SlipConcurrencyGuard.TouchAll`は使わない。
+`docs/architecture.md` 9章。判断理由は `docs/decisions.md` の「入金・消込」節）。
 
 ### 16-6. 名前空間の衝突に関する注意
 
-`docs/architecture.md` 10章の機能フォルダ規約に従い`SettlementService`は
-`src/bmcs_app.Application/Receipt/`（名前空間`bmcs_app.Application.Receipt`）に置く。
-このため、**`bmcs_app.Application.*`名前空間配下（`Application`本体・`Application.Tests`
-の両方）で`using bmcs_app.Domain.Entities;`により`Receipt`型を裸で参照しているコードは、
-名前空間`bmcs_app.Application.Receipt`と衝突してコンパイルエラーになる**（C#は enclosing
-namespace のメンバーを using 導入の型より優先して解決するため）。
-`using ReceiptEntity = bmcs_app.Domain.Entities.Receipt;`のようなエイリアスで参照する。
-**`bmcs_app.Application.*`配下にファイルを追加する際、エンティティ`Receipt`を裸で参照しないこと**
-（`SettlementService.cs`・`SettlementServiceTests.cs`・`BillingClosingServiceTests.cs`は既にこの形）。
+`SettlementService`は`src/bmcs_app.Application/Receipt/`（名前空間`bmcs_app.Application.Receipt`）に置くため、
+エンティティ`Receipt`の参照には注意が要る（`docs/architecture.md` の名前空間`bmcs_app.Application.Receipt`の項）。
 
-### 16-8. 既知の限界（対応しない）
+### 16-7. 既知の限界（対応しない）
 
 - **解除済み`billings`を指したままの`receipts`行は`allocated_amount`が入力データとして
   残る。** `SettlementService`は入力データ（`allocated_amount`／`fee_adjustment_amount`）
@@ -917,10 +852,7 @@ namespace のメンバーを using 導入の型より優先して解決するた
   再計算で未消込へ戻る。後にその入金を訂正すると、再構築時の充当先は確定済み`billings`のみが
   対象になるため、別の確定済み`billings`があればそちらへ、無ければ前受行へ回る
   （19章19-5節）。
-- **返品・値引行（マイナスの`amount`）が明細入金から直接指定される場合の符号の組み合わせ
-  は実務上の発生例が未確認。** `SettlementAllocator`・`SettlementStatusCalculator`は
-  符号対称に実装しているが、実データでの検証は行っていない（発生した場合に単体テストを
-  追加して確認する）。
+- 返品・値引行を明細入金から直接指定する場合の符号の組み合わせ: `docs/decisions.md` の「入金・消込」節参照。
 
 ---
 
@@ -929,55 +861,45 @@ namespace のメンバーを using 導入の型より優先して解決するた
 締め得意先（請求単位／伝票単位）専用の新規登録画面。都度得意先の入金は明細入金画面
 が担う。
 
-### 17-2. 決定
+### 17-1. 仕様
 
-締め得意先の入金は「過去の請求額に対して、入金伝票の合計金額を入金する」ものであり、**どの
-請求に充当されたかは利用者にとって重要ではなく、知りたいのは残高である**。一方で1回の入金が
-複数の支払手段（現金・振込・手形等）に分かれることがあり、**入金方法は行ごとに選べる必要が
-ある**。この業務実態に基づき、次の方針とする。
+判断理由は `docs/decisions.md` の「入金・消込」節（締め入金）。
 
 1. **`receipts`の明細行は支払手段の内訳（入金方法＋金額＋行摘要）とする。**
    入金先口座は行単位（入金方法マスタの
    `requires_bank_account`が立つ行のみ）、手形期日も行単位（`requires_bill_due_date`が立つ行のみ）
    で持つ。
 2. **請求への充当（`billing_number`／`allocated_amount`／`fee_adjustment_amount`）は
-   `receipt_allocations`テーブルへ分離し、画面には表示しない内部データとする。** 支払手段の
-   内訳行の件数と、充当先の請求の件数は一致しない（例: 入金2行の合計を3件の請求へ古い順に
-   充当）ため、同じ行に両方の意味を持たせることはできない。保存時に`receipts`の明細行合計額を
+   `receipt_allocations`テーブルへ分離し、画面には表示しない内部データとする。** 保存時に`receipts`の明細行合計額を
    確定済み`billings`の未消込残額へ古い順に自動配分し、`receipt_allocations`へ書き込む（配分
    ロジックは16章の`SettlementAllocator`）。
    詳細なテーブル定義は`docs/database-schema.md` 2.10節・2.10-1節を参照。
-3. **画面には請求残高（得意先確定時点の未収額合計）を表示する。** 充当先の一覧は表示しない
-   （1の理由により、利用者にとって重要ではないため）。
+3. **画面には請求残高（得意先確定時点の未収額合計）を表示する。** 充当先の一覧は表示しない。
 4. **機能は新規登録、既存伝票番号による読込、読込後の訂正・取消。** 訂正・取消の詳細は19章。
-5. **振込手数料差額（`fee_adjustment_amount`）の入力はこの画面のスコープ外。** 手数料差額の
-   入力画面は保留中で未確定（手入力のみ。自動計算・自動補正提案は行わない）。入力先は
-   `receipt_allocations.fee_adjustment_amount`になる予定であり、本画面が新規登録する充当行は常に`0`。
+5. **振込手数料差額（`fee_adjustment_amount`）の入力はこの画面のスコープ外**（2章参照）。
+   本画面が新規登録する充当行は常に`0`。
 
 ## 18. 明細入金画面の実装
 
 都度得意先（内税明細単位、`tax_unit=3`）専用の新規登録画面。締め得意先（請求単位／伝票単位）の
 入金は入金入力画面が担う。消込サービス（`SettlementService`、16章）・明細請求書発行・
-`detail_receipts`テーブル・採番系列と組み合わせ、`detail_receipts`へ書き込む唯一の入口になる
-（`target_type=2`のデータはseed以外に生成経路が無い）。
+`detail_receipts`テーブル・採番系列と組み合わせ、`detail_receipts`へ書き込む唯一の入口になる。
 
+### 18-1. 仕様
 
-### 18-1. 設計判断
-
-| # | 論点 | 決定 |
+| # | 論点 | 仕様 |
 |---|---|---|
-| 1 | 充当先の粒度 | 売上伝票タブ＝**売上明細行**単位（`target_type=1`）、明細請求書タブ＝**明細請求書まるごと1行**（`target_type=2`）。行単位ではなく請求書単位とするのは、`docs/database-schema.md` 2.11節のスキーマと、完了条件「売上伝票**または**明細請求書を指定した」に合わせるため |
+| 1 | 充当先の粒度 | 売上伝票タブ＝**売上明細行**単位（`target_type=1`）、明細請求書タブ＝**明細請求書まるごと1行**（`target_type=2`）。請求書単位とするのは`docs/database-schema.md` 2.11節のスキーマに合わせるため |
 | 2 | 明細行の金額 | **読み取り専用**（常に対象の全額または残額を充当）。手入力での減額はしない |
 | 3 | 手形期日 | **画面に持たない**。`detail_receipts`に`bill_due_date`列が無いため、入金方法の選択肢から手形（`requires_bill_due_date=1`）を除外する（18-2参照） |
 | 4 | 前受金 | **無し**。充当先がNULLの行は作らない（入金入力画面の前受・過入金行とは対照的） |
-| 5 | 手数料差額 | 常に`0`（手数料差額の入力画面は保留中で未確定） |
+| 5 | 手数料差額 | 常に`0`（2章参照） |
 | 6 | 訂正・取消 | 新規登録＋既存伝票番号による読込に加え、読込後の訂正・取消が可能（19章） |
 
-**決定1・2の帰結（既知の制約）**: 金額が読み取り専用かつ請求書がまるごと1行のため、
-「明細請求書の一部の売上だけ入金があった」ケースは、請求書タブではなく**売上伝票タブから
-該当売上明細行を個別に取り込んで対応する**。`SettlementService.RecalculateDetailAsync`が
-「直接指定を先に確定してから残額を明細請求書経由の配分に回す」設計のため、この併用は
-既存ロジックで正しく処理される。
+**1・2の帰結（既知の制約）**: 「明細請求書の一部の売上だけ入金があった」ケースは、請求書タブではなく**売上伝票タブから
+該当売上明細行を個別に取り込んで対応する**（直接指定を先に確定する16-4の配分で正しく処理される）。
+
+判断理由は `docs/decisions.md` の「入金・消込」節（明細入金）。
 
 ### 18-2. 候補条件・拒否条件
 
@@ -985,37 +907,26 @@ namespace のメンバーを using 導入の型より優先して解決するた
 `SettlementService.RecalculateForBillingGroupAsync`呼び出しである（`DetailReceiptEntryService`）。
 その上で次の条件を課す。
 
-1. **候補条件は「未消込または一部消込」とする。** 未消込だけだと、一部消込済みの売上明細行が
-   売上タブにも請求書タブ（連携行が全行未消込）にも出せなくなり、残額を永久に入金できない
-   行き止まりが生まれるため。売上伝票タブの候補金額は**残額**（`sales.amount − sales.settled_amount`）
-2. **`Σallocated_amount`（=`receipt_amount`）が0になる保存は拒否する。** `AllocationStatusCalculator`は
-   合計0を「未充当」と判定するため、合計0の伝票は永久に充当完了にならない
+1. **候補条件は「未消込または一部消込」とする。** 売上伝票タブの候補金額は**残額**（`sales.amount − sales.settled_amount`）
+2. **`Σallocated_amount`（=`receipt_amount`）が0になる保存は拒否する。**
 3. **`Σallocated_amount`は0より大きい値のみ許可する**（入金入力画面と同じ規則）。行単位のマイナス
    （返品・値引の売上明細行を直接指定するケース）は許可し、正の行との差引を認める。返品行
-   単独・返品合計が正の行を上回るケースは保存時に拒否される（＝その返品は将来の売上と相殺
-   するまで「未消込」のまま残る。返金処理ではないという業務判断）
+   単独・返品合計が正の行を上回るケースは保存時に拒否される（その返品は将来の売上と相殺
+   するまで「未消込」のまま残る）
 4. **金額ゼロを候補から除外する。** 売上明細行の残額が0、明細請求書の`total_amount = 0`は
-   候補にしない。`SettlementStatusCalculator`はamount=0の行を常に「未消込」と判定するため
-   （消込完了にならない）、直接指定すると`DetailInvoiceService.CancelAsync`の消込済みチェックを
-   すり抜けたまま明細入金だけが残る不整合を作れてしまうため
+   候補にしない
 5. **明細請求書タブの「この請求書を指す明細入金が存在しない」条件に`!IsDeleted`を付ける。**
-   付けないと、取消済みの明細入金がこの請求書を永久にブロックする
 6. **保存時に`detail_invoice.total_amount == Σ(連携先売上明細行のamount)`を照合し、不一致なら
-   拒否する。** `DetailInvoiceService.IssueAsync`が税額で同じ防御をしている前例に合わせる。
-   理論上は発行時の計算式から常に一致するはずだが、データ補正等でズレた場合に自動で丸めず
-   拒否するほうが安全
+   丸めずに拒否する。**
 7. **入金方法が振込以外の行は`bank_account_code`を必ず`null`にする**
-8. **入金方法の選択肢から手形（`requires_bill_due_date=1`）を除外する。** `detail_receipts`に
-   `bill_due_date`列が無く、入金入力画面は手形選択時に期日入力を必須にしているため、この画面で
-   手形を選べると期日情報が保存できずに欠落する。除外は入金方法マスタのフラグで表現し
+8. **入金方法の選択肢から手形（`requires_bill_due_date=1`）を除外する。** 除外は入金方法マスタのフラグで表現し
    （27章）、専用フラグは持たない。手形を含まない選択肢（現金／振込／相殺等）のみ表示する
-9. **同時実行制御は既存のrowversion楽観的排他に委ねる（追加のロックは実装しない）。** `Sales`・
-   `DetailReceipt`はいずれも`AuditableEntity`を継承し`RowVersion`を持つ。2人が同じ売上明細行に
+9. **同時実行制御は既存のrowversion楽観的排他に委ねる（追加のロックは実装しない）。** 2人が同じ売上明細行に
    同時に全額入金しようとした場合、`SettlementService.RecalculateForBillingGroupAsync`が対象の
    `Sales`行をtracking付きで読み込み・更新するため、後にコミットする側はrowversion不一致で
-   `DbUpdateConcurrencyException`→`SlipConcurrencyException`で弾かれる。入金入力画面・消込サービスと
-   同一の機構であり、`detail_receipts`自体に一意制約は付けない（付けると決定1の部分入金・残額
-   充当が壊れるため）
+   `DbUpdateConcurrencyException`→`SlipConcurrencyException`で弾かれる。`detail_receipts`自体に一意制約は付けない
+
+判断理由は `docs/decisions.md` の「入金・消込」節（明細入金）。
 
 ### 18-3. 実装構成
 
@@ -1030,14 +941,11 @@ namespace のメンバーを using 導入の型より優先して解決するた
 - `DetailReceiptEntryWindow.xaml`（Presentation/Receipt）: 左＝入金登録の明細行、右＝上段タブ
   （売上伝票／明細請求書）＋下段の選択伝票明細。売上伝票タブは行単位で取込み、明細請求書タブは請求書単位（上段リストの行から
   まるごと取込み、下段は参考表示・読み取り専用）
-- メインメニューに「入金 > 明細入金」（`scripts/014_seed_menu_structure.sql`、
-  `screen_key = detail_receipt_entry`、`menu_code = MNU_DETAIL_RECEIPT`。`varchar(20)`制約のため
-  `MNU_DETAIL_RECEIPT_ENTRY`から短縮）
+- メインメニューに「入金 > 明細入金」（`screen_key = detail_receipt_entry`、`menu_code = MNU_DETAIL_RECEIPT`）
 
 ### 18-4. 未解決事項
 
-- **手数料差額の入力画面（保留中）を実装する場合**: 「金額は常に対象の全額」という前提を
-  再検討する必要がある（`allocated = 全額 − fee`とする）
+- 手数料差額の入力画面を実装する場合の影響は2章参照。
 
 ## 19. 入金の取消・訂正の実装
 
@@ -1049,16 +957,10 @@ namespace のメンバーを using 導入の型より優先して解決するた
 
 ### 19-1. `receipts`の編集ロックに請求締めスナップショット条件を加える
 
-`BillingClosingService.BuildCandidateAsync`（9章）は締め処理時に`receipt.Amount`の合計（前回確定
-`billing.billing_date`〜今回`closing_date`の期間で集計）を`billing.CurrentBillingAmount`
-（`= PreviousBalance − ReceiptAmount + Tax...`）へ**スナップショットとして焼き込み、以後誰も
-再計算しない**。この期間の`receipts`を無条件に取消・訂正できると、確定済み請求の残高が入金1件分
-だけ二重に増減する不整合が生まれ、`ReceiptEntryService.GetOutstandingBillingsAsync`
-（`receipt_allocations`から都度計算する現在値）と`billing.CurrentBillingAmount`（締め時点の
-スナップショット）が永久に食い違う。このため`receipts`の編集ロックには月次締めに加えて
-「請求締めスナップショット」条件を課す。`detail_receipts`はこの問題を持たない
-（`detail_invoices`の金額は`sales`から都度導出され、`detail_receipts`からスナップショットを
-焼き込まれることがないため）ので、追加条件は不要。
+`BillingClosingService.BuildCandidatesAsync`（9章）は締め処理時に`receipt.Amount`の合計を
+`billing.CurrentBillingAmount`へスナップショットとして焼き込み、以後再計算しない。
+このため`receipts`の編集ロックには月次締めに加えて「請求締めスナップショット」条件を課す。
+`detail_receipts`には追加条件は不要。判断理由は `docs/decisions.md` の「編集ロック・取消」節（入金の編集ロック）。
 
 ### 19-2. 編集ロック方針
 
@@ -1070,10 +972,8 @@ namespace のメンバーを using 導入の型より優先して解決するた
 判定結果の型は既存の`SalesEditLock`（`bmcs_app.Domain.Calculations`の
 readonly record struct）を再利用する。専用の編集ロック判定クラス（`SalesEditLockService`
 相当）は置かず、`ReceiptEntryService.EvaluateEditLockAsync`／`DetailReceiptEntryService.
-EvaluateEditLockAsync`として各サービスの public メソッドに実装する。理由は判定条件が
-「日付とmonthly_closing／billingの突き合わせ」の数行で、`SalesEditLockEvaluator`のように
-複数エンティティのプロパティを見る分岐ロジックが無く、抽出しても再利用先が無いため
-（Minimal Impact）。
+EvaluateEditLockAsync`として各サービスの public メソッドに実装する（判断理由は `docs/decisions.md` の
+「編集ロック・取消」節）。
 
 請求締めスナップショットに抵触して訂正・取消できない場合は、締め解除してから操作する
 （`BillingReleaseService.ReleaseByBillingDateAsync`は最新の確定`billings`のみ解除可能という既存制約と整合する）。
@@ -1083,27 +983,19 @@ EvaluateEditLockAsync`として各サービスの public メソッドに実装�
 訂正で変更できるのは入金日付・伝票摘要（伝票単位）、各行の入金方法・入金先口座・行摘要、および
 **行の削除**のみ。新しい充当先（売上明細行・明細請求書）の追加はできない（追加したい場合は
 別伝票で登録する）。`DetailReceiptLineCorrection`（訂正用の行入力型）は`TargetType`等の充当先
-フィールドを一切持たないため、シグネチャ上も追加不可能になっている。
+フィールドを持たない。
 
-これに伴い、**既存行の`AllocatedAmount`／`FeeAdjustmentAmount`は訂正時に再計算せず、読込時の
+**既存行の`AllocatedAmount`／`FeeAdjustmentAmount`は訂正時に再計算せず、読込時の
 値をそのまま保持する。** 候補判定（`BuildSalesLineCandidateQuery`／`BuildDetailInvoiceCandidateQuery`）
-は自伝票自身の充当を除外する仕組みを持たないサーバー側クエリであり、訂正のたびに再実行すると
-以下の問題が起きるため、再実行しない。
-
-- **誤って拒否される**: 明細請求書指定の行は、保存した時点で自分自身が「この請求書を指す
-  未削除の`detail_receipts`」として存在するため、`BuildDetailInvoiceCandidateQuery`を再実行すると
-  常に自分自身の存在で弾かれる（日付だけを変える訂正すら失敗する）。
-- **他の伝票の影響で金額が変わる**: `sales.settlement_status`は他の`detail_receipts`の登録・取消に
-  よって変動するキャッシュ列であり、訂正の意図とは無関係にこの伝票の充当額が動いてしまう。
+も再実行しない。判断理由は `docs/decisions.md` の「入金・消込」節（明細入金）。
 
 `receipts`（締め入金）は候補概念が無く充当は完全に内部自動計算のため、訂正は金額・入金方法・
 行の追加削除すべて自由（`receipt_allocations`は訂正のたびに全面再構築する。19-4節）。
 
 ### 19-4. `UpdateAsync`の実装（行単位の差分方式）
 
-売上入力の`SalesService.UpdateAsync`と同じ「行単位の差分」方式を採る（全行を論理削除して作り直す方式は
-採らない。`SlipConcurrencyGuard.EnsureLineSetUnchanged`で検証した行がそのまま更新対象になっている
-という保証を保つため）。
+売上入力の`SalesService.UpdateAsync`と同じ「行単位の差分」方式を採る（判断理由は `docs/decisions.md` の
+「入金・消込」節〔明細入金〕）。
 
 **`ReceiptEntryService.UpdateAsync`の処理順**（`receipts`本体は行単位の差分、`receipt_allocations`は
 全面再構築）:
@@ -1117,12 +1009,8 @@ EvaluateEditLockAsync`として各サービスの public メソッドに実装�
    新しい`receipt_allocations`行を追加
 7. `SaveChangesAsync` → `SettlementService.RecalculateForBillingGroupAsync` → コミット
 
-手順5で`SaveChangesAsync`を挟むのが唯一の非自明な点である。`GetOutstandingBillingsAsync`は
-サーバー側の`GroupBy`／`ToDictionaryAsync`クエリであり、ChangeTracker上の未コミットな論理削除を
-見ない。挟まずに手順6を実行すると、自分自身の旧充当が「まだ生きている」ものとしてカウントされ、
-請求の未消込残額が実際より少なく計算され、全額充当済みだった請求へ減額訂正すると全額が前受行
-（`billing_number = NULL`）に落ちてしまう。`docs/architecture.md` 6章の「1ユースケース内で複数回
-`SaveChangesAsync`」の許容ケースに該当する。
+手順5で`SaveChangesAsync`を挟む（`docs/architecture.md` 6章の「1ユースケース内で複数回
+`SaveChangesAsync`」の許容ケース。理由〔罠〕は `docs/decisions.md` の「トランザクション・採番・非同期」節）。
 
 **`DetailReceiptEntryService.UpdateAsync`は単一フェーズ**（候補クエリを一切呼ばないため、
 `SaveChangesAsync`を挟む必要がない）:
@@ -1142,9 +1030,8 @@ EvaluateEditLockAsync`として各サービスの public メソッドに実装�
 `BillingStatus.Confirmed`の`billings`のみを対象にする。したがって、訂正前に確定済み`billings`へ
 充当されていた`receipts`が、その後`billings`が締め解除された状態で訂正されると、
 再構築後の`receipt_allocations`はその`billings`を対象外にする（別の確定済み`billings`があれば
-そちらへ、無ければ前受行へ回る）。`BillingReleaseService.ReleaseByBillingDateAsync`が「解除では既存の
-`receipt_allocations`を付け替えない」と明言している既存方針（16章「既知の限界」）の自然な帰結であり、
-新たな防止策は設けない。
+そちらへ、無ければ前受行へ回る）。締め解除は既存の`receipt_allocations`を付け替えない（16章「既知の限界」、判断理由は
+`docs/decisions.md`の「締め・請求・月次」節）ため、この挙動になる。
 
 ### 19-6. ViewModelの構成
 
@@ -1168,7 +1055,7 @@ EvaluateEditLockAsync`として各サービスの public メソッドに実装�
 消込キャッシュ列（`sales.settlement_status`／`sales.settled_amount`／`receipt.allocation_status`／
 `detail_receipt.allocation_status`の4つ）は、入金明細の実集計と常に一致していなければならない。
 この一致を成り立たせる構造上の根拠（20-1・20-2）、不変条件（20-4）、回帰検知の仕組み（20-3）、
-未解決事項（20-5）を本章にまとめる。
+既知の制約（20-5）を本章にまとめる。判断理由は`docs/decisions.md`の「入金・消込」節。
 
 ### 20-1. キャッシュ列の書き手
 
@@ -1181,7 +1068,7 @@ EvaluateEditLockAsync`として各サービスの public メソッドに実装�
 
 いずれも値を書いた**同一トランザクション内**で必ず`SettlementService.
 RecalculateForBillingGroupAsync`が呼ばれる（各メソッドの末尾）ため、プレースホルダのまま
-コミットされることはない。書き手が実質1箇所という構造が、不整合を作りにくくしている。
+コミットされることはない。
 
 ### 20-2. 再計算を呼ばない書き込み経路が値を狂わせない根拠
 
@@ -1204,7 +1091,7 @@ RecalculateForBillingGroupAsync`が呼ばれる（各メソッドの末尾）た
   同じになる。
 - **`DetailInvoiceService.CancelAsync`**（明細請求書取消）: 連携解除の前提として「連携先の
   売上明細行がすべて未消込（`SettlementStatus.Unsettled`）」を既存ガードで強制している
-  （取消時のチェック、`docs/design_document.md` 12章）。連携解除の前後で対象行が
+  （取消時のチェック、12章）。連携解除の前後で対象行が
   「請求書経由（pool=0のため寄与0）」から「非連携（直接指定のみ）」に移るだけであり、
   ガードにより連携解除前の値が既に`0`であることが保証されているため、値は変化しない。
 
@@ -1238,12 +1125,9 @@ SELECT COUNT(*) FROM dbo.sales WHERE is_deleted = 0 AND settlement_status <> (
 -- detail_receipt: receipt_amount が同一伝票の全行で同値であること
 ```
 
-### 20-5. 申し送り
+### 20-5. 既知の制約
 
-- 振込手数料差額の入力画面は未実装で、`fee_adjustment_amount`が非ゼロになる経路は現状のUIから
-  到達不能である（入金入力・明細入金のいずれも常に`0`を書き込む）。したがって20-3・20-4が
-  実データで確認できる範囲は「手数料差額なし」のパターンに限られる。手数料差額の入力を実装して
-  非ゼロの実データが生まれた時点で、20-3・20-4を再確認すること。
+- 振込手数料差額の入力画面が無いため、20-3・20-4が実データで確認できるのは「手数料差額なし」のパターンに限られる（2章参照）。
 
 ---
 
@@ -1251,17 +1135,14 @@ SELECT COUNT(*) FROM dbo.sales WHERE is_deleted = 0 AND settlement_status <> (
 
 ### 21-1. スコープ
 
-サービス層（元帳データのマージ）＋ViewModel＋View（画面）までを範囲とする。リアルタイム残高の常時表示は21-6、伝票プレビューは21-7を参照。
+サービス層（元帳データのマージ）＋ViewModel＋View（画面）までを範囲とする。現在残高の表示は21-5、伝票プレビューは21-6を参照。
 
 印刷は「印刷」ボタンから行う。画面の得意先・期間の元帳を取り直して帳票にし、帳票プレビュー画面を開く
 （そこから印刷・PDF保存。`docs/report-spec.md` 2-3節）。元帳を表示していない間（得意先未指定）は押せない。
 
-### 21-2. 中心的な設計課題と決定事項
+### 21-2. 残高・消費税・入金の表し方
 
-`tax_unit=1`（請求単位）の売上明細行は伝票時点で消費税額を持てない（CHECK制約
-`CK_sales_tax_amount_by_tax_unit`）。一方入金額は税込である。そのため「売上`amount`の累計 −
-入金の累計」では締め得意先の残高が税額分だけマイナスにずれる。この問題と、都度得意先の
-消込証跡の表示要件を解決するため、以下を決定している。
+判断理由は`docs/decisions.md`の「元帳・画面」節。
 
 - **残高は税込。消費税を独立した明細行として時系列に挿入する。** `tax_unit=1`は請求締め済み区間は
   `billing.tax_amount`（確定値）を`billing_date`の行、未締め区間は
@@ -1270,33 +1151,26 @@ SELECT COUNT(*) FROM dbo.sales WHERE is_deleted = 0 AND settlement_status <> (
   `amount`が既に税込なので消費税行を作らない。
 - **入金の残高影響は常に入金日付の独立行で発生させる。** 都度得意先の売上行の右側には
   「入金日付・入金No」を消込の**証跡**として表示するが金額は載せない（`ReceiptAmount`をnullの
-  ままにする）。売上と入金が月をまたいでも各月末の売掛残高が日付どおり正確になり、月次締めの
-  暦月末残高の定義と矛盾しない。
+  ままにする）。
 - 1つの売上明細行に複数の入金が証跡として紐づく場合、2件目以降は売上側の列を空欄にした行として
   直下に続ける。
 - 繰越は**全期間積み上げ**で算出する。`monthly_closings`／`billing.previous_balance`を起点に
-  使わない（残高キャッシュ列を持たず都度集計する方針と整合させ、`billings`のスナップショットとの
-  二重計上を避けるため）。
+  使わない。
 - 解除済みデータ（`billing.billing_status=2`）は残高計算の対象外（product-spec.md「解除済＝集計
   対象外」）。
 
 ### 21-3. アーキテクチャ
 
 マージ・時系列化・残高推移・仮計算税・消込証跡はすべて Domain の純粋関数に置き、Application層は
-クエリして渡すだけにする（`SalesEditLockEvaluator`と同じ方針）。残高推移が手計算と一致することを
-DB不要の単体テストで直接検証でき、かつ月次締めが同じ関数を再利用できる。
+クエリして渡すだけにする（`SalesEditLockEvaluator`と同じ方針）。月次締めも同じ関数を使う。
 
 - `src/bmcs_app.Domain/Calculations/CustomerLedgerBuilder.cs`: マージ本体。`Build(CustomerLedgerInput)`
   が`CustomerLedgerResult`（先頭が繰越行のエントリ一覧＋各種合計）を返す。仮計算消費税は
   `ProvisionalTaxAsOf(customer, salesLines, asOf)`という**日付の関数**として定義し、期間境界
-  （`PeriodFrom`の前日／`PeriodTo`）で差分を取ることで、消費税の独立行挿入と全期間積み上げを
-  両立させる（固定の「期末に1行」にすると、期間Fromより前の未請求売上の税が繰越に入らず、
-  全期間積み上げと矛盾する）。
+  （`PeriodFrom`の前日／`PeriodTo`）で差分を取る。
 - `src/bmcs_app.Domain/Calculations/LedgerReceiptPairing.cs`: 都度得意先の消込証跡を作るための
-  紐づけ。**表示専用であり残高計算には使わない。** 残高は`DetailReceipt.AllocatedAmount`
-  を明細入金行ごとに独立行として計上する別ロジックが担うため、本クラスは金額の按分を一切行わない
-  （`SettlementService`の消込配分アルゴリズムとは別物）。証跡に万一漏れがあっても残高は狂わない。
-  直接指定（`target_type=1`）はエンティティが対象を直接持つため単純な参照、明細請求書指定
+  紐づけ。**表示専用であり残高計算には使わず、金額の按分を一切行わない**（残高は
+  `DetailReceipt.AllocatedAmount`を明細入金行ごとの独立行として計上する）。直接指定（`target_type=1`）はエンティティが対象を直接持つため単純な参照、明細請求書指定
   （`target_type=2`）は連携する**すべて**の売上明細行に証跡として結びつける（どの明細行にいくら
   充当されたかの厳密な按分は行わない）。
 - `src/bmcs_app.Application/Ledger/CustomerLedgerQueryService.cs`: `GetAsync(customerCode, from, to)`が
@@ -1305,46 +1179,31 @@ DB不要の単体テストで直接検証でき、かつ月次締めが同じ関
   グループ全体の`Sales`／`Receipts`を渡す、請求集約元は取引履歴のみモードでSales行のみを返す）は
   28-9節を参照。
 
-### 21-4. 申し送り事項
+### 21-4. 既知の制約・責務分担
 
-既知の制約・責務分担。
+判断理由は`docs/decisions.md`の「元帳・画面」節。
 
-- **元帳は`receipt_allocations`を参照しない。** `BillingReleaseService`は締め解除時に
-  `sales.billing_number`をNULLに戻すが`receipt_allocations`は触らないため、解除済み`billings`を
-  指す充当行が残留しうる。元帳は`receipt_allocations`を参照しない設計のため影響しない。
+- **元帳は`receipt_allocations`を参照しない。** 締め解除後に解除済み`billings`を指す充当行が
+  残っていても、元帳には影響しない。
 - **元帳が正、`billings`は締め時点のスナップショットである。** 元帳の残高と
-  `billing.current_billing_amount`の一致は「遡及入力が無い」前提でのみ成立する。元帳は常に
-  実データからの都度集計なので、この不一致を検出して例外を投げてはならない（遡及入力は正常な
-  業務オペレーションで起こりうる）。なお請求締め済み・月次締め済みの期間への新規登録・日付変更は
-  25章「ジャーナル系の日付制限」（請求締め分）・29章（月次締め分）で禁止している。
-- **振込手数料差額が非ゼロになると、元帳の残高に残渣が残りうる（未解決）。** 手数料差額の入力画面が
-  未実装で、現状は常に`0`を書き込む。`billing.receipt_amount`も`Σ receipt.Amount`（手数料を含まない）
-  なので両者は一致し元帳固有の問題ではないが、実装時に「手数料差額を残高からどう落とすか」の
-  業務判断が必要になる。
-- **税計算の不整合は元帳側で検査しない。** 1伝票の明細行が請求済・未請求に分かれると
-  `tax_unit=2`の`slip_tax_amount`（伝票単位の値）が実態とずれうるが、締め時に
-  `BillingClosingService.CalculateTaxSummary`が検出して例外を投げる。元帳は照会画面であり、
-  業務ルール違反の検出責務は請求締めが負う。
-- **将来案（未実装）: 性能の逃げ道。** `GetAsync`に`historyFrom`のような引数を足し、それ以前を
-  `monthly_closings`の確定残高で置き換える。残高キャッシュ列を持たない方針の下で、性能問題が
-  出た場合に採る拡張である。
+  `billing.current_billing_amount`がずれても、検出して例外を投げない。請求締め済み・月次締め済みの
+  期間への新規登録・日付変更は25章（請求締め分）・29章（月次締め分）で禁止している。
+- 振込手数料差額が非ゼロのときの元帳残高の扱いは未決（2章参照）。
+- **税計算の不整合は元帳側で検査しない。** `tax_unit=2`の`slip_tax_amount`のずれは
+  請求締め（`BillingClosingService.CalculateTaxSummary`）が検出する。
 
-### 21-6. リアルタイム残高の常時表示
-
-「常時表示」は、ウィンドウを開いたまま他画面での更新を自動検知して書き換えるリアクティブUI
-（プッシュ通知・ポーリング等）ではない。`docs/architecture.md`にウィンドウ間でデータ変更を
-通知し合う仕組み（イベント配信・SignalR・ポーリング等）は設計されておらず、各ウィンドウは独立した
-DIスコープ・DbContextを持つだけである。求めるのは**「キャッシュ列に頼らず、表示するたび
-（画面を開く・再検索する等）に必ず最新の実データから残高を計算する」という正確性の保証**
-（残高キャッシュ列を持たず都度集計する方針の帰結）である。
+### 21-5. 現在残高の表示
 
 得意先元帳画面（`CustomerLedgerViewModel`）は**検索期間とは独立した**「現在残高」
 （本日時点の残高）を表示する。得意先確定時（`ApplyCustomerAsync`）と表示(F5)実行時
 （`SearchCommand`）の両方で`CustomerLedgerQueryService.GetBalanceAsOfAsync`
 （`GetAsync(code, asOf, asOf).ClosingBalance`と同値）を呼んで都度再計算する。期間From/Toを
 過去の月に変更しても「現在残高」自体は連動しない（「前月繰越／今回」集計とは別の独立表示）。
+ウィンドウ間の変更通知は持たず、開いたままの画面は他画面の更新を自動では反映しない。
 
-### 21-7. 伝票プレビュー
+### 21-6. 伝票プレビュー
+
+判断理由は`docs/decisions.md`の「UI・入力・キーボード操作」「元帳・画面」節。
 
 **方針**: 専用のプレビュー画面は作らず、既存の売上入力（`SalesEntryWindow`）・入金入力
 （`ReceiptEntryWindow`）・明細入金（`DetailReceiptEntryWindow`）を読み取り専用（プレビュー）
@@ -1364,35 +1223,24 @@ DIスコープ・DbContextを持つだけである。求めるのは**「キャ�
 
 **`WindowService.Show`の`configure`パラメータ**（`ShowDialog`と同じ位置づけ）は、
 プレビュー対象の伝票No.（`PreviewSlipNumber`）をセットするだけの薄いコールバックとし、
-実際の読込（DBアクセス）は行わない。理由: `Show`は`window.Show()`の**前**に`configure`を呼ぶが、
-ウィンドウの初期化（各ViewModelの`LoadCommand`）はViewの`Loaded`イベントで**その後**に非同期発火する。
-`configure`側で読込まで行うと実行順が保証されない。読込は各`LoadAsync`の末尾で
+実際の読込（DBアクセス）は行わない。読込は各`LoadAsync`の末尾で
 `PreviewSlipNumber`を見て行う。
 
-**読み取り専用化は3画面それぞれに個別実装する**（共通基底クラスは作らない。過剰な抽象化を避ける
-既定方針どおり）。入金入力・明細入金は既存の`IsExistingLoaded`/`IsEditLocked`/`IsEditable`/
+**読み取り専用化は3画面それぞれに個別実装する**（共通基底クラスは作らない）。入金入力・明細入金は既存の`IsExistingLoaded`/`IsEditLocked`/`IsEditable`/
 `IsHeaderLocked`の枠組みに`!IsPreviewMode`を混ぜ、売上入力は`IsEditable`/`IsHeaderLocked`を
 持つ。**編集ロック中（`IsEditLocked`）の既存UXはプレビューとは別の機能であり、変えない**
 （編集ロック中でも入力欄自体は触れて保存だけ不可、という挙動）。
 
-WPFの`KeyBinding`はコントロールが`IsEnabled=false`でも生き続けるため（`Space`/`Return`）、
-`IsReadOnly`/`IsEnabled`のXAMLバインドだけでは`New`・検索モーダル・伝票読込・複写・保存・取消の
-各コマンドを塞ぎきれない。**コマンドの`CanExecute`（`private bool CanEdit => !IsPreviewMode`を
-合成）で塞ぐのが唯一の手段**であり、特に取消系コマンド（`DeleteSlipAsync`）は
-`CanExecute`合成漏れがあると未消込・未締めの伝票をプレビュー中に本当に取消してしまうため、
+`New`・検索モーダル・伝票読込・複写・保存・取消の各コマンドは、`CanExecute`
+（`private bool CanEdit => !IsPreviewMode`を合成）で塞ぐ。取消系コマンド（`DeleteSlipAsync`）は
 `CanExecute`とコマンド本体先頭の`if (IsPreviewMode) return;`の二重で防御する。
 
-明細行グリッドは`IsEnabled="{Binding IsEditable}"`で`ItemsControl`ごと無効化する（行単位の
-読み取り専用フラグでは、区分コンボ・×削除ボタン・商品検索の`InputBindings`をまとめて
-無効化できないため）。**トレードオフとして明細行全体が灰色になり、プレビューの主目的である
-「内容を読む」体験としては見やすさを犠牲にしている**が、「編集できない」ことを
-機械的に保証することを優先する。`ScrollViewer`自体を無効化するとスクロールできなくなるため、
-入金入力・明細入金の`IsEnabled`バインドは内側の`ItemsControl`に付ける（編集ロック中の既存伝票でも
-スクロールできる）。
+明細行グリッドは`IsEnabled="{Binding IsEditable}"`で`ItemsControl`ごと無効化する（明細行全体が
+灰色になる）。入金入力・明細入金の`IsEnabled`バインドは`ScrollViewer`ではなく内側の`ItemsControl`に
+付ける（編集ロック中の既存伝票でもスクロールできる）。
 
-**Escで閉じられる**（保存・取消以外に退出手段が無いため。3画面それぞれの
-`.xaml.cs`の`PreviewKeyDown`で`IsPreviewMode`のときだけ`Close()`する。通常の編集セッションは
-未保存の入力をEscで誤って破棄しないよう対象外）。
+**Escで閉じられる**（3画面それぞれの`.xaml.cs`の`PreviewKeyDown`で`IsPreviewMode`のときだけ
+`Close()`する。通常の編集セッションは対象外）。
 
 **既知の制約**:
 - プレビューを開いた後に元伝票が削除・取消されていた場合、空欄・無効化・タイトル「プレビュー」の
@@ -1413,35 +1261,26 @@ WPFの`KeyBinding`はコントロールが`IsEnabled=false`でも生き続ける
 
 ### 22-1. スコープ
 
-帳票基盤（全帳票が同じ仕組みで出力できること）と、その最初の実帳票である納品書を対象とする。
-帳票エンジンの選定方針は`docs/decisions.md`、詳細な実装構成・レイアウト決定は
-`docs/report-spec.md` 2章、層配置は`docs/architecture.md` 5章補足・4章補足を参照。
+帳票基盤（全帳票が同じ仕組みで出力できること）と、それを使う納品書を対象とする。
 
-### 22-2. 実装上の要点
+### 22-2. 関連資料
 
-帳票基盤・納品書の実装上の要点（保存直後の印刷導線＝`New()`前の確認ダイアログ、
-`MarkIssuedAsync`の追跡エンティティ`ReloadAsync`、`DocumentViewer`の`ControlTemplate`と
-自前ボタン、A4寸法と`PrintTicket`、`Foreground = Brushes.Black`の明示、Application層の
-フォルダ配置）は`docs/report-spec.md` 2-0・2-1節と`docs/decisions.md`に判断理由とともに記載している。
+- 実装構成（`ReportPagination`・`DeliveryNoteService`・`ReportDocumentBuilder`・`ReportPrintService`・
+  `ReportPreviewDialog`等）、納品書のレイアウト・税単位別の税額計算・フッター表示・適格請求書として
+  扱わないこと: `docs/report-spec.md` 2章（2-0・2-1節）。
+- 得意先元帳の帳票（毎ページ繰越フッター、`CustomerLedgerDocumentBuilder`）: `docs/report-spec.md` 2-3節。
+- 層配置: `docs/architecture.md` 4章補足・5章補足。
+- 判断理由（帳票エンジンの選定、保存直後の印刷導線、`MarkIssuedAsync`の`ReloadAsync`、
+  `DocumentViewer`の`ControlTemplate`、A4寸法と`PrintTicket`、`Foreground`の明示など）:
+  `docs/decisions.md`の「帳票」節。
 
-### 22-3. 実装構成
-
-`docs/report-spec.md` 2章（`ReportPagination`・`DeliveryNoteService`・`ReportDocumentBuilder`・
-`ReportPrintService`・`ReportPreviewDialog`等）を参照。税単位別の税額計算・フッター表示・適格請求書として
-扱わない判断も`docs/report-spec.md` 2-1節に記載している。
-
-### 22-4. 納品書一括発行画面
+### 22-3. 納品書一括発行画面
 
 `DeliveryNoteBulkIssueWindow`／`DeliveryNoteBulkIssueViewModel`。メニュー「受注・売上＞納品書一括発行」（`screen_key=delivery_note_bulk_issue`、権限レベル1）。
 
 - 一覧は`DeliveryNoteService.GetUnissuedAsync`（`delivery_note_issued_at IS NULL`の売上を伝票単位に集約、伝票日付の古い順）を画面表示時に全件ロードし、絞り込みはメモリで行う。条件は伝票日付の期間（任意、空欄は無制限）と得意先コード（1社、完全一致、空欄は全社。直接入力のほか、SPACEまたは「...」ボタン（得意先元帳と同じ表記）で得意先検索モーダル`CustomerSearchDialog`から選べる。税単位の制限なし）で、**条件を変えた時点で即座に再適用する**（検索ボタンは無い）。「再読込」ボタンはDBから読み直す。
 - 初期状態は全行選択。チェックを外した伝票は発行しない。「全選択」「全解除」と「一括発行」の対象は、絞り込み後に表示されている行だけ。「一括発行」は確認ダイアログの後、選択行を順に`GetAsync`→`DeliveryNoteDocumentBuilder`→`ReportPrintService.Print`→成功時のみ`MarkIssuedAsync`で処理する。プリンタは納品書の既存のプリンタ設定に従う。
 - 1枚失敗しても続行し、行ごとの「結果」列に「発行済」または失敗理由を表示する。発行済の行は選択が外れ、同じ画面内で再実行しても重複発行されない。失敗行は選択が残り、そのまま再実行できる。
-
-### 22-5. 申し送り
-
-得意先元帳の帳票（毎ページ繰越フッター）は`CustomerLedgerDocumentBuilder`が担う。
-要件は`docs/report-spec.md` 2-3節、判断は`docs/decisions.md`に記載している。
 
 ---
 
@@ -1455,9 +1294,9 @@ WPFの`KeyBinding`はコントロールが`IsEnabled=false`でも生き続ける
 適格請求書の記載事項（発行者の名称・登録番号／取引年月日／取引内容と軽減税率の付記／
 税率ごとに区分した対価の額と適用税率／税率ごとの消費税額／交付を受ける者の名称）は
 すべて満たす。レイアウト詳細・帳票基盤の共通化内容は`docs/report-spec.md` 2-2節を参照
-（重複させないためここには書かない）。本節以降は業務ロジック上の設計判断を記録する。
+（重複させないためここには書かない）。判断理由は`docs/decisions.md`の「税・端数」「帳票」節。
 
-### 23-2. 設計判断: 税率別内訳の「適用税率」表示
+### 23-2. 税率別内訳の「適用税率」表示
 
 `billings`／`detail_invoices`は税種別区分ごとの確定金額（標準税率・軽減税率・非課税の
 固定5カラム）のみを保持し、税率(%)そのものは持たない（`docs/database-schema.md` 2.12・
@@ -1467,14 +1306,7 @@ WPFの`KeyBinding`はコントロールが`IsEnabled=false`でも生き続ける
 一方、明細を構成する`sales`行は税単位によらず必ず`tax_rate`をスナップショットとして持つ
 （2.9節）。そこで`ConsumptionTaxCalculator.ResolveConfirmedBuckets`（Domain、純粋関数）が、
 **金額はヘッダーの確定値をそのまま使い、税率(%)ラベルだけを該当する税種別区分を持つ
-明細行から拝借する**方式で内訳（`TaxRateBucket`）を組み立てる。
-
-この方式の理由: 伝票単位（`tax_unit=2`）は伝票ごとに端数処理する構造
-（`CalculateExternalTaxPerSlip`）であり、請求期間全体の明細行を単純に再グループ化して
-税率ごとに1回だけ丸め直すと、保存済みのヘッダー確定値と金額が食い違う（二重丸め）
-おそれがある。金額を常に確定値に固定し、税率ラベルの解決だけを明細行から行うことで、
-どの税単位でも金額の不一致を起こさずに適用税率を表示できる（`docs/decisions.md`
-「税・端数」にも同旨）。
+明細行から拝借する**方式で内訳（`TaxRateBucket`）を組み立てる（明細行から金額を丸め直さない）。
 
 対価額・税額がともに0の区分は表示しない（`CalculateExternalTaxBuckets`と同じ「0円の
 区分は載せない」扱い）。明細行に該当区分が無い場合（下記23-3の締め解除済み・取消済み）は
@@ -1484,10 +1316,9 @@ WPFの`KeyBinding`はコントロールが`IsEnabled=false`でも生き続ける
 
 締め解除（`BillingReleaseService`）は`sales.billing_number`を`NULL`に戻し、明細請求書の
 取消（`DetailInvoiceService.CancelAsync`）は`detail_invoice_sales_lines`を物理削除する
-（12-1節）。どちらも既存の非破壊ヘッダー方式のため、解除済み・取消済みの番号を指定して
-印刷すると**明細0件・ヘッダーの確定金額のみ**が返る。これは12章で明細請求書の取消について
-文書化・許容されている挙動と同じであり、請求書側も同様に扱う。印刷自体は禁止しない
-（過去の参照用の印刷を禁止する理由がないため）。
+（12-1節）。どちらもヘッダーは非破壊のため、解除済み・取消済みの番号を指定して
+印刷すると**明細0件・ヘッダーの確定金額のみ**が返る（12章の明細請求書の取消と同じ挙動。
+請求書側も同様に扱う）。印刷自体は禁止しない。
 
 明細請求書のみ、取消済み（`InvoiceStatus = Cancelled`）は画面の印刷ボタンを無効化する
 （F8の`CanCancel`が発行済みのみ許可するのと対称。取消済みは明細0件になり印刷の実用性が
@@ -1499,15 +1330,14 @@ WPFの`KeyBinding`はコントロールが`IsEnabled=false`でも生き続ける
 
 請求書の印刷導線は、専用の発行画面を新設せず、請求締め処理画面（`BillingClosingWindow`）の
 結果一覧から選択行を印刷する方式とする。締め確定後も画面を起動直後の状態へリセットせず、
-入力条件・結果一覧をそのまま残す（確定した瞬間に印刷対象の請求番号が一覧から消えると
-印刷導線と両立しないため）。
+入力条件・結果一覧をそのまま残す。
 
 `BillingClosingViewModel.ConfirmAsync`は確定後に`Results.Clear()`／
 `ResetConditionsToDefault()`／`RefreshPreviewAsync()`を呼ばない。次のバッチ（別の締め日区分・
-請求日）に進みたい場合は入力条件を変更すればよく、既存の自動再取得
+請求日）に進みたい場合は入力条件を変更すればよく、自動再取得
 （`OnSelectedClosingDayChanged`／`OnClosingDateChanged`）がその時点で一覧を置き換える。
-一覧の抽出条件・選択方式・印刷コマンド（`PrintCommand`、F11・行のダブルクリック／Enter）の
-現行仕様は9-7節を参照。
+一覧の抽出条件・選択方式・印刷コマンド（`PrintCommand`、F11・行のダブルクリック／Enter）は
+9-7節を参照。
 
 ### 23-5. 実装構成
 
@@ -1518,25 +1348,24 @@ WPFの`KeyBinding`はコントロールが`IsEnabled=false`でも生き続ける
   `Specification`／`UnitName`を持つ。
 - **Presentation** (`Reports/`): `InvoiceDocumentBuilder`／`DetailInvoiceDocumentBuilder`。
   `ReportDocumentBuilder`（基底）が`BuildCustomerBlock`／`BuildCompanyInfoBox`
-  （代表者印字対応）／`BuildBillingBankAccountsBox`（23-7節参照）／`BuildBreakdownRow`／
+  （代表者印字対応）／`BuildBillingBankAccountsBox`（23-6節参照）／`BuildBreakdownRow`／
   `BuildLabelValue`／`BuildTotalRow`を提供し、`DeliveryNoteDocumentBuilder`も同じ
   ものを使う。
 - **配線**: `DetailInvoiceIssueViewModel.PrintCommand`（発行済み読込時のみ有効）＋発行直後の
   確認ダイアログ。`BillingClosingViewModel.PrintCommand`（一覧で選択行がある場合のみ有効）。
 
-### 23-7. 申し送り
+### 23-6. 関連事項
 
 - 得意先元帳の帳票要件（毎ページ繰越フッター）と専用のプリンタ設定
   （`ReportKind.CustomerLedger`・`customerLedgerPrinter`）は`docs/report-spec.md` 2-3節を参照。
 - 納品書は適格請求書として扱わない（`docs/report-spec.md` 2-1節）。
 - 請求書・明細請求書の振込先は得意先ごとに使い分ける。`bank_accounts`は自社の振込先口座
   マスタであり、得意先マスタ`bank_account_code1`／`bank_account_code2`（最大2件）から
-  紐づけて請求書・明細請求書へ印字する。全社共通で印字対象を選ぶ`is_print_on_invoice`
-  フラグは存在しない。帳票側は発行者情報ボックスの直下に固定行数（見出し1行＋2行。1口座1行・
+  紐づけて請求書・明細請求書へ印字する。帳票側は発行者情報ボックスの直下に固定行数（見出し1行＋2行。1口座1行・
   口座名義は印字しない）の枠を置き、紐づけ0〜1件でも高さがずれないようにする。改ページ用の
   高さ見積り（`FullHeaderHeight`）の詳細は`docs/report-spec.md` 2-2節を参照。
 - 請求書のフォーマットは得意先ごとに選ぶ（得意先マスタ`invoice_format`。A＝残高を印字する／B＝残高を
-  印字しない）。B でも請求データ（`billings`）は前回請求額・入金額・今回請求額を従来どおり持ち、印字だけを
+  印字しない）。B でも請求データ（`billings`）は前回請求額・入金額・今回請求額を持ち、印字だけを
   変える（請求締め処理画面の一覧・元帳・入金消込は区分によらない）。印字の詳細は`docs/report-spec.md` 2-2節を参照。
 
 ## 24. 受注の訂正
@@ -1546,15 +1375,12 @@ WPFの`KeyBinding`はコントロールが`IsEnabled=false`でも生き続ける
 受注入力画面で既存受注を呼び出して修正できるのは、**未売上（`order_status`＝未売上）の伝票のみ**。
 一部売上・売上完了・中止済みは読込・表示のみで修正できない（`docs/database-schema.md` 1章・
 `docs/product-spec.md`共通業務ルール5と同じ）。`orders`は編集ロック4条件のいずれにも
-該当しない（請求・消込の対象外）が、この修正可否だけを別途持つ。
+該当しない（請求・消込の対象外）が、この修正可否だけを別途持つ。判断理由は`docs/decisions.md`の「受注」節。
 
 ### 24-2. 編集可否の判定: `OrderEditLockEvaluator`
 
 `SalesEditLockEvaluator`と同形のDomain純粋関数だが、Application層のラッパー
-（`SalesEditLockService`相当）は作らない。売上がラッパーを持つのは`monthly_closings`・
-`detail_invoice_sales_lines`のDB照会をDomainに持ち込まないためで、受注の判定条件は
-明細行自身の`order_status`のみで済み外部照会が不要なため、転送しかしないクラスを
-置く理由がない。
+（`SalesEditLockService`相当）は作らない。
 
 判定順は中止済み→売上完了→一部売上で、状態ごとに異なる文言を返す
 （`OrderStatusService.CancelSlipAsync`の文言分けに合わせている）。`OrderService.UpdateAsync`と
@@ -1568,25 +1394,13 @@ WPFの`KeyBinding`はコントロールが`IsEnabled=false`でも生き続ける
 排他検出→編集ロック判定→既存行はホワイトリストで上書き・一覧に無い行は論理削除・新規行は
 `Max(line_number)+1`で採番→保存）だが、次の点が異なる。
 
-- **明示トランザクションを開始しない。** 採番せず、他サービス（受注デルタ適用・税額確定・
-  消込再計算に相当するもの）も呼ばず、`SaveChangesAsync`は1回のみのため、
-  `docs/architecture.md` 6章「1ユースケース＝1回のSaveChangesAsync。明示的なトランザクションは
-  不要」の原則どおり暗黙トランザクションで足りる（前例: `OrderStatusService.CancelSlipAsync`）。
-- **訂正後の再判定をしない。** 売上が訂正後に編集ロックを再判定するのは伝票日付が月次締め
-  年月を跨ぐ条件があるため。受注のロック条件は`order_status`のみに依存し、`UpdateAsync`は
-  `order_status`を書き換えず（訂正できるのは未売上限定なので常に`NotSold`のまま）、
-  新規行も`NotSold`固定なので、訂正後の状態は定義上ロック対象になり得ない。
+- **明示トランザクションを開始しない**（暗黙トランザクション。`SaveChangesAsync`は1回のみ）。
+- **訂正後の編集ロック再判定をしない。**
 - **税額確定（`SalesTaxAmountAssigner`相当）・消込再計算（`SettlementService`相当）を行わない。**
   `orders`は税額列を持たず、消込の概念もないため。
-- **全行削除を拒否する。** 売上の`UpdateAsync`は全行削除を許容し（結果は`CancelSlipAsync`と
-  同じ状態になる）、受注では成立しない。受注の中止は`is_deleted`ではなく
-  `order_status = Cancelled`で表すため（`OrderStatusService.CancelSlipAsync`）、訂正で全行を
-  `IsDeleted = true`にすると`OrderQueryService`のどの照会（`!IsDeleted`で絞る）からも見えなく
-  なり、`CancelSlipAsync`も0件ヒットで「受注が見つかりません」を投げるため中止すらできない
-  伝票になる。`OrderOperationException("訂正で全行を削除することはできません。
-  中止（F8）をご利用ください。")`で拒否する。
-- **`OrderQuantity >= SalesConfirmedQuantity`の検証を書かない。** 修正可能なのは未売上限定
-  （`SalesConfirmedQuantity`は常に0）のため論理的に到達不能な条件になる。
+- **全行削除を拒否する。** `OrderOperationException("訂正で全行を削除することはできません。
+  中止（F8）をご利用ください。")`で拒否する（売上の`UpdateAsync`は全行削除を許容する）。
+- **`OrderQuantity >= SalesConfirmedQuantity`の検証をしない**（修正可能なのは未売上限定のため）。
 
 **ホワイトリスト15列**: `OrderDate, CustomerName, ProductCode, ProductName, Specification,
 UnitName, OrderQuantity, UnitPrice, Amount, CostPrice, TaxCategory, TaxRate, SlipRemarks,
@@ -1595,7 +1409,7 @@ null。将来値を持つようになったときに静かに消えるのを防�
 `OrderStatus`／`SalesConfirmedQuantity`（所有者は`OrderStatusService`のみ）、監査列、
 `RowVersion`。既存行のコピー時に`IsDeleted = false`を明示設定する（下記24-5）。
 
-排他例外は既存の`SlipConcurrencyGuard`が投げる`SlipConcurrencyException`をそのまま使う。
+排他例外は`SlipConcurrencyGuard`が投げる`SlipConcurrencyException`を使う。
 `OrderConcurrencyException`は`OrderStatusService.CancelSlipAsync`専用で、両者は
 DbUpdateConcurrencyExceptionの変換先として並存する（`OrderEntryViewModel`は保存で前者、中止で後者を捕捉する）。
 
@@ -1603,12 +1417,11 @@ DbUpdateConcurrencyExceptionの変換先として並存する（`OrderEntryViewM
 
 `OrderService.UpdateAsync`は`CustomerCode`の変更を無視する。受注の画面では
 **訂正モード中は得意先コード欄を`IsReadOnly`にし、得意先検索・コード照会の
-2コマンドも`CanExecute`で無効化する**（欄をReadOnlyにするだけではSpace/Returnキーバインド
-経由で得意先が差し替わってしまうため両方必要）。得意先**名**欄は編集可のまま
+2コマンドも`CanExecute`で無効化する**。得意先**名**欄は編集可のまま
 （宛名の都度書き換え。ホワイトリスト対象）。
 
 **既知の差異**: 売上入力画面は訂正モードでも得意先コード欄が編集可能で、変更しても黙って
-無視される潜在的な不整合が残っており、この対応は受注のみで売上側は揃えていない。
+無視される潜在的な不整合が残っており、この対応は受注のみで売上側は揃えていない（2章にも記載）。
 
 修正不可（一部売上・売上完了・中止済み）の受注を読み込んだ場合は、ヘッダー入力欄
 （受注日付・得意先名・摘要）と明細`ItemsControl`・行追加ボタンを`IsEnabled="{Binding
@@ -1619,26 +1432,17 @@ IsEditable}"`（`IsEditable => !IsEditLocked`）で読取専用にする。受�
 
 ### 24-5. 保存失敗後のChangeTracker汚染対策（受注・売上共通）
 
-`BmcsDbContext`はウィンドウ単位スコープ（`App.xaml.cs`）で画面を開いている間生き続けるため、
-`UpdateAsync`がミューテーション後に例外を投げると、ChangeTrackerが汚れたまま残る。同じ画面
-から再保存すると、EFのアイデンティティ解決で以前の`IsDeleted = true`のインスタンスが
-返り黙って論理削除される、あるいは前回`Add`した新規行が残っていて同一キーの
-`InvalidOperationException`になる。
+次の2点で対策する（判断理由は`docs/decisions.md`の「トランザクション・採番・非同期」節）。
+①`ApplyLineValues`（受注・`SalesService`の両方）で既存行コピー時に`IsDeleted = false`を明示設定する。
+②ViewModel側（`OrderEntryViewModel`・`SalesEntryViewModel`の両方）で、訂正モード中の保存が例外で
+失敗したら`IsReloadRequired`を立てて再読込まで保存を封じる。
 
-対策は次の2点（`docs/decisions.md`にも記載）。①`ApplyLineValues`（受注・`SalesService`の両方）で
-既存行コピー時に`IsDeleted = false`を明示設定する。②ViewModel側（`OrderEntryViewModel`・
-`SalesEntryViewModel`の両方）で、訂正モード中の保存が例外で失敗したら`IsReloadRequired`を
-立てて再読込まで保存を封じる。`docs/architecture.md` 9章「自動マージや
-後勝ちでの上書きは行わない」をメッセージ表示だけでなく操作面でも守る形。
-
-### 24-8. 受注入力画面の検索では売上化できない受注も表示する
+### 24-6. 受注入力画面の検索では売上化できない受注も表示する
 
 `OrderQueryService.SearchAsync`は既定（`excludeUnavailableForSales = true`）で「全行が中止または
-売上完了」の受注を検索結果から除外する。これは売上入力画面の受注No.検索（これ以上
-売上化できない受注を候補に出す意味がない）のための挙動である。受注入力画面のSPACE検索
+売上完了」の受注を検索結果から除外する（売上入力画面の受注No.検索用）。受注入力画面のSPACE検索
 （`OrderEntryViewModel.OpenOrderSlipSearch`）も同じ`SlipSearchDialogViewModel`を共有するが、
-**受注入力画面では閲覧目的で売上完了・中止済みの受注も探せるようにする**
-（直接番号入力ではもともと読込できる）。
+**受注入力画面では売上完了・中止済みの受注も検索できる**（直接番号入力でも読込できる）。
 
 `SlipSearchDialogViewModel.IncludeUnavailableOrders`（既定`false`）が
 `OrderQueryService.SearchAsync`の`excludeUnavailableForSales`引数へ`!IncludeUnavailableOrders`として
@@ -1652,16 +1456,14 @@ IsEditable}"`（`IsEditable => !IsEditLocked`）で読取専用にする。受�
 
 請求集計（請求締め）された日を含め、集計前の日付の新規売上・入金は登録できない
 （例: 9/30締めなら10/01以降のみ）。編集ロック（既存行の編集・訂正の禁止）ではこの新規登録を
-防げないため、新規登録・日付変更の入口を本章で禁止する。
+防げないため、新規登録・日付変更の入口を本章で禁止する。判断理由は`docs/decisions.md`の「締め済み判定・日付制限」節。
 
 ### 25-2. 対象範囲
 
 - **対象画面は売上入力・入金入力の2画面のみ。** 明細入金（都度得意先専用）・受注入力は対象外。
 - **都度得意先（`tax_unit=3`）は制限しない。** `billings`を1件も持たないため、税単位で分岐せずとも
-  自動的に無制限になる（後述）。
-- **月次締め（`monthly_closings`）は本章の対象外。** 月次締めは得意先×暦月の任意集合であり許可日が
-  連続にならないため、`DatePicker.DisplayDateStart`（単一の最小日付）という設計と相性が悪い。
-  保存時のApplication層検証として別途実装している（29章）。
+  自動的に無制限になる。
+- **月次締め（`monthly_closings`）は本章の対象外。** 月次締めの日付検証は29章。
 
 ### 25-3. 判定ルール: `BillingClosedDateEvaluator`
 
@@ -1674,13 +1476,11 @@ IsEditable}"`（`IsEditable => !IsEditLocked`）で読取専用にする。受�
 ```
 
 `billing_status = Confirmed`のみを対象にする（`Released`＝締め解除済みは対象外。締め解除すれば
-その期間に再度登録できる、という既存の締め解除運用とそのまま整合する）。
+その期間に再度登録できる）。
 
 DBアクセスは`src/bmcs_app.Application/Billing/BillingClosedDateService.cs`が担う。クエリは
 `ReceiptEntryService.EvaluateEditLockAsync`が使うものと同一（対象得意先の確定済み`billings`のうち
-最新の`billing_date`）だが、責務（既存行の編集ロック／新規登録・日付変更の入口）が異なるため
-判定結果は共有せず、別クラスにしている（それぞれの文言・利用箇所が独立に変わってよいようにする
-ため。境界を問い合わせるクエリ自体の重複は許容する）。
+最新の`billing_date`）だが、判定結果は共有せず別クラスにしている。
 
 ### 25-4. 強制ポイント
 
@@ -1691,18 +1491,15 @@ DBアクセスは`src/bmcs_app.Application/Billing/BillingClosedDateService.cs`�
 | `ReceiptEntryService.SaveNewAsync` | 新規登録の入金日付 |
 | `ReceiptEntryService.UpdateAsync` | 訂正後の入金日付 |
 
-いずれも既存の編集ロック判定（`lockResultBefore`／`lockResultAfter`）の直後に差し込み、
-違反時は各サービスの既存例外型（`SalesOperationException`／`ReceiptEntryException`）をそのまま使う。
-取消（`CancelSlipAsync`）は日付を変えないため対象外（既存の編集ロックが担当）。
+いずれも編集ロック判定（`lockResultBefore`／`lockResultAfter`）の直後で行い、
+違反時は各サービスの例外型（`SalesOperationException`／`ReceiptEntryException`）を使う。
+取消（`CancelSlipAsync`）は日付を変えないため対象外（編集ロックが担当）。
 
 ### 25-5. 画面側: `DisplayDateStart`は利便性のみ、最終的な検証はApplication層
 
 `SalesEntryViewModel.MinimumSlipDate`／`ReceiptEntryViewModel.MinimumReceiptDate`を
-`DatePicker.DisplayDateStart`にバインドし、カレンダーから締め済み日以前を選べなくする。ただし
-`DisplayDateStart`はカレンダーのマウス選択のみを制限し、`DatePickerInputBehavior`（全画面デザイン
-統一）が8桁ベタ打ち等の入力で`SelectedDate`を直接代入する経路を迂回できるため、**画面側の
-制御は利便性のみであり、最終的な検証は25-4のApplication層が担う**（`BlackoutDates`は範囲外日付の
-`SelectedDate`代入で例外を投げるため採用しない。訂正モードの読込・複写がクラッシュしうる）。
+`DatePicker.DisplayDateStart`にバインドし、カレンダーから締め済み日以前を選べなくする。
+**画面側の制御は利便性のみであり、最終的な検証は25-4のApplication層が担う**（`BlackoutDates`は使わない）。
 
 得意先確定時（`ApplyCustomerAsync`）に最小日付を取得し、現在の伝票日付がそれより前なら**自動で
 最小日付へ補正し`StatusMessage`で通知する**。既存伝票の読込（訂正モード）
@@ -1713,7 +1510,7 @@ DBアクセスは`src/bmcs_app.Application/Billing/BillingClosedDateService.cs`�
 
 ## 26. 受注入力の過去伝票複写
 
-売上入力画面の複写（8-3章）と同様の機能を受注入力画面にも持つ。動作は売上と同様とし、`SalesEntryViewModel.CopyFromPastSlipCommand`をそのまま`OrderEntryViewModel.CopyFromPastSlipCommand`へ移植している。
+売上入力画面の複写（8-3章）と同様の機能を受注入力画面にも持つ。`OrderEntryViewModel.CopyFromPastSlipCommand`は売上（`SalesEntryViewModel.CopyFromPastSlipCommand`）と同じ処理を持つ。
 
 - ツールバーに「複写」ボタンを置く（`OrderEntryWindow.xaml`）→ 伝票検索モーダル（`Target=Order`）
   → `OrderQueryService.GetSlipAsync`で明細取得 → 新規登録として明細行へ展開。
@@ -1722,9 +1519,7 @@ DBアクセスは`src/bmcs_app.Application/Billing/BillingClosedDateService.cs`�
   （すべて新規登録の初期値。`BuildEntity`が常にゼロ初期化するため複写ロジック側では何もしない）。
 - 税率は複写後の受注日付（当日）で再解決する（単価は複写元の値を維持）。
 - 受注には伝票区分（`SlipType`）の概念がないため、売上側複写にあるこの項目のコピーは対象外。
-- 複写元の検索は`IncludeUnavailableOrders = true`とし、売上完了・中止済みの受注も選べる。
-  24-8章の「受注入力画面の検索では売上化できない受注も表示する」方針と、売上側の複写が
-  複写元の状態を絞り込んでいないことの両方に整合させるため。
+- 複写元の検索は`IncludeUnavailableOrders = true`とし、売上完了・中止済みの受注も選べる（24-6節）。
 - コマンドに`CanExecute`ガードは付けない。売上側は`IsPreviewMode`（読取専用プレビュー）中の
   複写を禁止しているが、受注入力画面にはプレビューモードという概念自体が存在しないため、
   `NewCommand`等と同じ無条件コマンドとしている。訂正モード中に押すと`New()`により新規状態へ
@@ -1734,32 +1529,28 @@ DBアクセスは`src/bmcs_app.Application/Billing/BillingClosedDateService.cs`�
 
 ## 27. 入金方法マスタ
 
-入金方法（現金・振込・手形・相殺等）は`deposit_methods`マスタで管理し、`ReceiptMethod` enum（tinyint固定値）は使わない。利用者はコード修正・再ビルドなしに入金方法を追加・改称できる。`product-spec.md`共通業務ルール4「振込手数料差額は手入力のみ、自動計算・自動補正提案は行わない」の方針は入金方法マスタの有無に関わらず変わらない。
+入金方法（現金・振込・手形・相殺等）は`deposit_methods`マスタで管理する。利用者はコード修正・再ビルドなしに入金方法を追加・改称できる。判断理由は`docs/decisions.md`の「入金方法マスタ」節。`product-spec.md`共通業務ルール4「振込手数料差額は手入力のみ、自動計算・自動補正提案は行わない」の方針は入金方法マスタの有無に関わらず変わらない。
 
-### 27-1. 設計判断
+### 27-1. 項目と制約
 
 - **付随項目の必須制約はマスタのフラグで表す（`requires_bank_account`／`requires_bill_due_date`）。**
   「振込＝口座必須・期日NULL／手形＝期日必須・口座NULL／それ以外＝両方NULL」という対応関係のうち、
   「口座と期日が同時に埋まらない」という単一テーブルで表現できる部分だけをCHECK制約
   （`CK_receipts_bank_account_bill_due_date_exclusive`）とし、「入金方法によってどちらが
   必須か」という他テーブル参照が要る部分はアプリ層（`ReceiptEntryService.ValidateLinesAsync`／
-  `DetailReceiptEntryService.ValidateLineFieldsAsync`）のみで担保する。
-  トリガーは作らない。このリポジトリにトリガー・ユーザー定義SPは1つも無く、`rowversion`楽観的
-  排他制御・`SlipConcurrencyGuard.TouchAll`との相性が悪いため（docs/architecture.md 9章）。
+  `DetailReceiptEntryService.ValidateLineFieldsAsync`）のみで担保する。トリガーは作らない。
 - **`detail_receipts`の手形除外**: `requires_bill_due_date=1`の入金方法を選択肢から除外するだけで足り、専用フラグは持たない（18章参照）。
 - **列名は`deposit_method_code`（varchar(10)、FK）。** FK列の命名規約（`bank_account_code`等と同じ
   `<マスタ名>_code`）に揃える。
 - **入金方法名のスナップショットは持たない。** `CustomerLedgerEntry.DepositMethodName`は
   `CustomerLedgerQueryService`が都度`deposit_methods`（`IsDeleted`で絞らない。過去の入金が
   無効化済みの入金方法を参照していても名称解決できるようにするため）を読み、
-  `CustomerLedgerBuilder`がコード→名称の辞書で解決する。帳票に入金方法名を印字する要件が無く、
-  `customer_name`スナップショットのような「発行当時の名称を固定する」要件も現時点で無いため。
+  `CustomerLedgerBuilder`がコード→名称の辞書で解決する。
 
-### 27-3. 影響範囲
+### 27-2. 画面
 
 - 入金方法マスタ画面は`BankAccount`マスタ一式と同じパターン（コード直接入力＋
-  Space検索モーダル＋Enter読込）で、メインメニュー「マスタ管理」配下に登録する
-  （`scripts/014_seed_menu_structure.sql`の`MNU_DEPOSIT_METHOD`）。
+  Space検索モーダル＋Enter読込）。メニュー: 「マスタ管理」配下の`MNU_DEPOSIT_METHOD`。
 - 入金入力画面・明細入金画面のComboBoxはマスタ全件をロードする（`BankAccounts`
   と同じ`ObservableCollection`供給パターン）。行ViewModelは`SelectedValue`ではなく
   `SelectedItem`でマスタ行のエンティティ自体を保持し、`RequiresBankAccount`／`RequiresBillDueDate`
@@ -1767,13 +1558,13 @@ DBアクセスは`src/bmcs_app.Application/Billing/BillingClosedDateService.cs`�
 
 ---
 
-## 28. 親子請求（請求集約）の設計
+## 28. 請求集約の設計
 
 ### 28-1. 背景・スコープ
 
-各地に支店を持つ会社で、各支店の売上を本社に一括請求したいという業務要件（本支店間以外の取引先でも同じ運用を採る可能性あり）。得意先マスタの `billing_customer_code`（請求得意先コード）が得意先コードと一致すれば従来どおり単独で請求し、異なればその得意先の売上は指し先の得意先の請求書にまとめて計上する。
+各地に支店を持つ会社で、各支店の売上を本社に一括請求したいという業務要件（本支店間以外の取引先でも同じ運用を採る可能性あり）。得意先マスタの `billing_customer_code`（請求得意先コード）が得意先コードと一致すれば単独で請求し、異なればその得意先の売上は指し先の得意先の請求書にまとめて計上する。
 
-用語は**「請求集約先」（他の得意先の分もまとめて請求される得意先）／「請求集約元」（請求が他の得意先に集約される得意先）**とし、「親得意先」「子得意先」は使わない。既存の `sub_customer_id`（学校のクラス・先生等の宛名を都度書き換える仕組み。C-9で「子得意先マスタは作らない」と確定済み）とは別概念であり、C-9の決定を覆すものではない（`docs/database-schema.md` 1章・`docs/product-spec.md` 共通業務ルール3参照）。
+用語は**「請求集約先」（他の得意先の分もまとめて請求される得意先）／「請求集約元」（請求が他の得意先に集約される得意先）**とし、「親得意先」「子得意先」は使わない。`sub_customer_id`（学校のクラス・先生等の宛名を都度書き換える仕組み。子得意先マスタは作らない）とは別概念である（`docs/database-schema.md` 1章・`docs/product-spec.md` 共通業務ルール3参照）。判断理由は`docs/decisions.md`の「マスタ・宛名・請求集約」「締め得意先の請求集約に関わる消込・元帳」節。
 
 機能全体はDB・得意先マスタ・請求締め・締め解除・消込・入金入力・得意先元帳・請求書帳票の8領域にまたがる。
 
@@ -1795,53 +1586,53 @@ DB制約の具体的な実現方式（計算列を使った複合自己参照FK�
 
 ### 28-3. 8領域への影響方針（一覧）
 
-**中心的な設計判断**: スコープキーを「得意先」から「請求集約グループ」（請求集約先＋全請求集約元）に広げる。請求・入金・消込・残高に関わる処理だけがグループ単位になり、**売上・受注・納品書・商品単価履歴など伝票そのものを扱う処理は`customer_code`単位のまま変えない**。
+スコープキーを「得意先」から「請求集約グループ」（請求集約先＋全請求集約元）に広げる。請求・入金・消込・残高に関わる処理だけがグループ単位になり、**売上・受注・納品書・商品単価履歴など伝票そのものを扱う処理は`customer_code`単位のまま変えない**。
 
 | 領域 | 方針 |
 |---|---|
 | DB | `customers.billing_customer_code` ＋ 計算列2本 ＋ 複合自己参照FK ＋ CHECK制約で「集約先の存在」「孫の禁止」「締日/税区分/端数区分の一致」「都度得意先は集約元不可」をすべてDB側で強制 |
 | 得意先マスタ | 請求得意先コード欄、リンク検証、業務ルール7の変更可否判定、集約元を持つ得意先の無効化禁止 |
-| 日付制限 | `BillingClosedDateService`は請求集約先を解決してから`billings`を引く。請求集約元には`billings`が無く、自身の`billings`しか見ないと確定済み請求期間への遡及登録を防げず、次回締めに取りこぼしが混入する実害があるため |
-| 消込 | `SettlementService.RecalculateForBillingGroupAsync`の対象クエリ（`sales`/`receipts`/`receipt_allocations`）をグループの得意先コード集合に広げる。配分ロジック自体（`billing_number`でのグルーピング）は無改修で請求集約元の売上を自然に合算する |
+| 日付制限 | `BillingClosedDateService`は請求集約先を解決してから`billings`を引く |
+| 消込 | `SettlementService.RecalculateForBillingGroupAsync`の対象クエリ（`sales`/`receipts`/`receipt_allocations`）をグループの得意先コード集合に広げる。配分ロジック自体（`billing_number`でのグルーピング）はグループ専用の処理を持たず、請求集約元の売上を合算する |
 | 入金入力 | `ReceiptEntryService.GetClosingCustomerAsync`で請求集約元を業務例外で拒否 |
 | 請求締め | `BillingClosingService`の締め対象ループを請求集約先のみに絞り、売上・入金の抽出をグループ集合に広げる |
-| 締め解除 | `BillingReleaseService`の再計算呼び出しは消込のグループスコープに合わせる（改修不要、28-7節） |
+| 締め解除 | `BillingReleaseService`は請求集約に固有の処理を持たない。再計算は消込のグループスコープで行われる（28-7節） |
 | 得意先元帳 | `CustomerLedgerBuilder`に「取引履歴のみ」モードを持つ。請求集約先では未締め区間の仮計算税もグループ売上＋請求集約先の端数区分で計算し、締め処理の結果と一致し続けるようにする |
-| 請求書帳票 | `InvoiceDocumentBuilder`で明細を「見出し行・明細行・小計行」に平坦化。**集約していない請求書は明細のみとし、既存の単独得意先の帳票をバイト単位で不変に保つ** |
+| 請求書帳票 | `InvoiceDocumentBuilder`で明細を「見出し行・明細行・小計行」に平坦化。集約していない請求書は見出し行・小計行を出さず明細のみ（`docs/report-spec.md` 2-2-1節） |
 
-**修正不要と確認済み（根拠）**:
-- `SalesEditLockEvaluator`: 売上行自身の`billing_number`を見る設計のため、請求集約元の売上に請求集約先の請求番号が書かれれば無改修でロックが効く
-- `DeliveryNoteService`（納品書）: 実際に納品した請求集約元宛に出すのが正しい業務であり、`customer_code`スコープのままでよい
+**請求集約に固有の処理を持たない（`customer_code`単位のまま、または請求集約と無関係）もの**:
+- `SalesEditLockEvaluator`: 売上行自身の`billing_number`を見るため、請求集約元の売上もロックされる
+- `DeliveryNoteService`（納品書）: 実際に納品した請求集約元宛に出す
 - 受注（`OrderService`等）: `billings`・`receipts`と無関係
-- 明細請求書・明細入金（`tax_unit`=3専用）: CHECK制約により都度得意先は請求集約元になれないため無関係
-- 商品単価履歴（`ProductHistoryQueryService`）: 請求集約元ごとの購買実績を見るのが正しいため`customer_code`スコープのまま
+- 明細請求書・明細入金（`tax_unit`=3専用）: 都度得意先は請求集約元になれない
+- 商品単価履歴（`ProductHistoryQueryService`）: 請求集約元ごとの購買実績を見る
 - 月次締め: 28-2節#9のとおり請求集約元ごとに個別集計する
 
-**既知の制約（`receipts`）**: `CustomerService.HasBillingChangeLockAsync`は請求済み売上・確定済み`billings`・有効な請求集約元の3点しか見ず、`receipts`の有無を見ない。そのため過去に単独で入金（前受金・締め解除後の入金残）を受けた得意先を後から請求集約元へ変更できる。この入金は、消込（`SettlementService`）・請求締め（`BillingClosingService`）・得意先元帳（`CustomerLedgerQueryService`）がいずれもグループ全体の`receipts`を対象にすることで、請求額・消込・残高から漏れない（28-6・28-7・28-9節）。`HasBillingChangeLockAsync`に`receipts`チェックを足す案は見送っている（新規に請求集約元へ変更する入り口対策として将来検討の余地はある）。
+### 28-4. 既知の制約（`receipts`）
+
+`CustomerService.HasBillingChangeLockAsync`は請求済み売上・確定済み`billings`・有効な請求集約元の3点しか見ず、`receipts`の有無を見ない。そのため過去に単独で入金（前受金・締め解除後の入金残）を受けた得意先を後から請求集約元へ変更できる。この入金は、消込（`SettlementService`）・請求締め（`BillingClosingService`）・得意先元帳（`CustomerLedgerQueryService`）がいずれもグループ全体の`receipts`を対象にすることで、請求額・消込・残高から漏れない（28-6・28-7・28-9節）。
 
 ### 28-5. DB・得意先マスタ
 
-DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティティ・EF構成の詳細は `docs/database-schema.md` 1-1節・2.1節を参照。
+DBスキーマ・エンティティ・EF構成の詳細は `docs/database-schema.md` 1-1節・2.1節を参照。
 
-**得意先マスタ画面**: 請求得意先コード欄は既存のコード欄と同じ入力作法（`Space`で検索モーダル、`Return`でコード照会）。入力可否は`closing_day`等（新規登録時のみ）と異なり、業務ルール7に基づき「新規登録時は常に入力可・更新時は`CustomerService`の判定結果に従う」という二段構えで制御する。締めたことのない得意先を後から請求集約元に変更すると未請求売上がすべて次回の請求集約先の請求に合算されるため（締め処理の売上抽出に期間下限が無い）、画面側で変更前に確認ダイアログを出す。
+**得意先マスタ画面**: 請求得意先コード欄は既存のコード欄と同じ入力作法（`Space`で検索モーダル、`Return`でコード照会）。入力可否は`closing_day`等（新規登録時のみ）と異なり、業務ルール7に基づき「新規登録時は常に入力可・更新時は`CustomerService`の判定結果に従う」という二段構えで制御する。締めたことのない得意先を請求集約元に変更するときは、画面側で変更前に確認ダイアログを出す（未請求売上がすべて次回の請求集約先の請求に合算される）。
 
-**バリデーション（`BillingAggregationValidator`、Domain純粋関数）**: 得意先2件と真偽値から拒否理由を返す。`SalesEditLockEvaluator`と同じ形。検証項目は28-2節#1・2・8（締め得意先限定・3項目一致・孫の禁止）。DB制約と二重に持たせる理由は、ユーザーへの分かりやすいエラーメッセージをアプリ層で返すため（DB制約は最後の防波堤）。
+**バリデーション（`BillingAggregationValidator`、Domain純粋関数）**: 得意先2件と真偽値から拒否理由を返す。`SalesEditLockEvaluator`と同じ形。検証項目は28-2節#1・2・8（締め得意先限定・3項目一致・孫の禁止）。DB制約と二重に持つ。
 
 ### 28-6. 日付制限・消込のグループスコープ拡張
 
-**消込（`SettlementService`）**: 対象クエリを請求集約グループへ広げている（`RecalculateForBillingGroupAsync`）。グループへ広げないと請求集約先への入金がその得意先自身の売上行だけと突き合わされ、**請求集約先の売上が実際には未入金でも消込完了になり、請求集約元の売上は永久に未消込のまま残る**という金額の実害が出る（`SettlementAllocator`の「全額充当」分岐がグループ全体の入金額と単独得意先の売上額を比較して誤って成立するため）。グループ解決は`RecalculateClosingAsync`内（`TaxUnit`分岐より後）で`customers.Where(c => c.BillingCustomerCode == customer.BillingCustomerCode)`の1クエリで行い、都度得意先（CHECK制約により常に単独グループ）はこのクエリ自体を通らない。`sales`/`receipts`/`receipt_allocations`の3クエリは、グループが1件（単独得意先）なら従来どおり等値比較、2件以上なら`Contains`に分岐し、単独得意先（当面ほぼ全件）の実行計画を変えない。配分本体（`billing_number`でのグルーピング、`SettlementAllocator.Allocate`）は無改修。グルーピングキー（`billing_number`／`receipt_slip_number`）と整列キー（`sales`の主キー）がいずれも全社で一意（得意先単位でない）であることが、対象を得意先集合へ広げても配分ロジックが無改修で成立する根拠。
+**消込（`SettlementService`）**: 対象クエリを請求集約グループへ広げている（`RecalculateForBillingGroupAsync`）。グループ解決は`RecalculateClosingAsync`内（`TaxUnit`分岐より後）で`customers.Where(c => c.BillingCustomerCode == customer.BillingCustomerCode)`の1クエリで行い、都度得意先（CHECK制約により常に単独グループ）はこのクエリ自体を通らない。`sales`/`receipts`/`receipt_allocations`の3クエリは、グループが1件（単独得意先）なら等値比較、2件以上なら`Contains`に分岐する。配分本体（`billing_number`でのグルーピング、`SettlementAllocator.Allocate`）はグループ専用の処理を持たない。
 
 **日付制限（`BillingClosedDateService`）**: `GetLatestConfirmedBillingDateAsync`は`billings`を引く前に対象得意先の`BillingCustomerCode`（請求集約先）を解決する。`ReceiptEntryService.EvaluateEditLockAsync`も、コンストラクタ注入済みの`billingClosedDateService`を呼ぶ（同一クエリを手書きで重複させない）。
 
-**入金入力（`ReceiptEntryService`／`ReceiptEntryViewModel`）**: 業務ルール4（入金は請求集約先にだけ入る）を`GetClosingCustomerAsync`（Application）と`ApplyCustomerAsync`（Presentation）の両方に実装している。既存の都度得意先拒否と同じ「ViewModelの事前チェック＋サービスのthrow」の二重化に倣う（ViewModelにエラー表示の共通ヘルパーが無く、事前チェックを欠くと検索モーダル経由の入力がfire-and-forgetで例外を握り潰すため）。
+**入金入力（`ReceiptEntryService`／`ReceiptEntryViewModel`）**: 業務ルール4（入金は請求集約先にだけ入る）を`GetClosingCustomerAsync`（Application）と`ApplyCustomerAsync`（Presentation）の両方に実装している（都度得意先拒否と同じ「ViewModelの事前チェック＋サービスのthrow」の二重化）。
 
 ### 28-7. 請求締め・締め解除のグループスコープ拡張
 
-**請求締め（`BillingClosingService`）**: `BuildCandidatesAsync`の`customers`クエリは`c.BillingCustomerCode == c.CustomerCode`で絞り、請求集約先（または単独得意先）だけを締め対象の候補にする。請求集約元も候補にすると「1得意先＝1候補＝1`billing`」としてそのまま処理され、**請求集約元が自分自身の`billing`を単独で確定してしまう**（業務ルール3違反）ため。`BuildCandidateAsync`では、対象が請求集約先であることが確定した時点で`SettlementService`と同じパターンでグループの得意先コード集合を解決し、`salesQuery`と`receiptQuery`の両方をそのグループへ広げる（単独得意先ならインデックスを保つため等値比較のまま、2件以上なら`Contains`に分岐）。`latestConfirmed`／`previousBalance`（`billings`照会）は対象得意先自身のコードのままでよい（`billings`は請求集約先にしか作られないため、対象がすでに請求集約先であればこれ以上広げる必要も広げてはいけない理由もない）。`CalculateTaxSummary`（`ConsumptionTaxCalculator`呼び出し）は無改修（`TaxUnit.Slip`の`GroupBy(SalesSlipNumber)`は伝票番号が全社一意で1伝票=1得意先のため、グループ内の複数得意先の行が混ざっても伝票ごとの税額再計算は汚染されない）。
+**請求締め（`BillingClosingService`）**: `BuildCandidatesAsync`の`customers`クエリは`c.BillingCustomerCode == c.CustomerCode`で絞り、請求集約先（または単独得意先）だけを締め対象の候補にする。`BuildCandidateAsync`では、対象が請求集約先であることが確定した時点で`SettlementService`と同じパターンでグループの得意先コード集合を解決し、`salesQuery`と`receiptQuery`の両方をそのグループへ広げる（単独得意先なら等値比較、2件以上なら`Contains`に分岐。`receiptQuery`を広げる理由は28-4節）。`latestConfirmed`／`previousBalance`（`billings`照会）は対象得意先自身のコードで引く。`CalculateTaxSummary`（`ConsumptionTaxCalculator`呼び出し）はグループ専用の処理を持たない（伝票番号が全社一意で1伝票=1得意先のため）。
 
-`receiptQuery`もグループへ広げる理由は、28-3節「既知の制約（`receipts`）」のとおり。広げておけば、請求集約元へ変更された得意先に単独時代の入金が残っていても、請求額は`SettlementService`（グループ全体を見る）と食い違わずに算定される。
-
-**締め解除（`BillingReleaseService`）は改修不要**。対象抽出は`billing_date`のみで絞るため、上記により自動的に請求集約先のみが対象になる。売上の紐付け解除クエリは`billing_number`の所属だけで判定し`customer_code`で一切絞っていないため、請求集約元の売上行も無改修で正しく拾われて未請求へ戻る。消込再計算は`SettlementService.RecalculateForBillingGroupAsync`を対象`billing`のCustomerCode（＝請求集約先）ごとに呼ぶだけで、グループ解決がそのまま請求集約元の消込キャッシュも巻き戻す。
+**締め解除（`BillingReleaseService`）は請求集約に固有の処理を持たない**。対象抽出は`billing_date`のみで絞るため、上記により自動的に請求集約先のみが対象になる。売上の紐付け解除クエリは`billing_number`の所属だけで判定し`customer_code`で絞らないため、請求集約元の売上行も未請求へ戻る。消込再計算は`SettlementService.RecalculateForBillingGroupAsync`を対象`billing`のCustomerCode（＝請求集約先）ごとに呼ぶだけで、グループ解決がそのまま請求集約元の消込キャッシュも巻き戻す。
 
 ### 28-8. 請求書帳票の請求集約元ごとの内訳表示
 
@@ -1849,25 +1640,25 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 
 ### 28-9. 得意先元帳のグループスコープ拡張・取引履歴のみモード
 
-**Domain（`CustomerLedgerBuilder`）**: `Build`の先頭で`!input.Customer.IsBillingRoot`（請求集約元）なら`BuildTransactionHistoryOnly`へ分岐する。既存の`AddSalesEntries`のみを呼び、消費税行・入金行・前月繰越行・残高累積を一切行わず、`SalesTotal`のみ実値で他（`OpeningBalance`／`TaxTotal`／`ReceiptTotal`／`ClosingBalance`）を0にした`CustomerLedgerResult`（`IsTransactionHistoryOnly = true`）を返す。**請求集約先（従来どおりの経路）のビルダー側の計算ロジックは単独得意先と共通で、グループ専用の分岐を持たない**。このクラスは`Customer.CustomerCode`をどこでも参照せず`TaxUnit`／`RoundingType`しか見ないため、呼び出し元（`CustomerLedgerQueryService`）がグループ全体（自身＋全請求集約元）の`Sales`／`Receipts`を渡すだけで、`ProvisionalTaxAsOf`が28-3節の要件（グループ売上＋請求集約先の端数区分で仮計算し締め処理の結果と一致し続ける）を自動的に満たす。`SortKey`の構成要素（売上PK・`billing_number`）が全社一意であることは28-6／28-7と同じ根拠。時系列表としての読みやすさを優先し、請求書帳票（28-8）とは対照的に`SortKey`へ得意先コードは加えない（同日行を得意先ごとにまとめると残高が日付順に読めなくなるため）。
+**Domain（`CustomerLedgerBuilder`）**: `Build`の先頭で`!input.Customer.IsBillingRoot`（請求集約元）なら`BuildTransactionHistoryOnly`へ分岐する。既存の`AddSalesEntries`のみを呼び、消費税行・入金行・前月繰越行・残高累積を一切行わず、`SalesTotal`のみ実値で他（`OpeningBalance`／`TaxTotal`／`ReceiptTotal`／`ClosingBalance`）を0にした`CustomerLedgerResult`（`IsTransactionHistoryOnly = true`）を返す。**請求集約先のビルダー側の計算ロジックは単独得意先と共通で、グループ専用の分岐を持たない**。このクラスは`Customer.CustomerCode`をどこでも参照せず`TaxUnit`／`RoundingType`しか見ないため、呼び出し元（`CustomerLedgerQueryService`）がグループ全体（自身＋全請求集約元）の`Sales`／`Receipts`を渡すだけで、`ProvisionalTaxAsOf`が28-3節の要件（グループ売上＋請求集約先の端数区分で仮計算し締め処理の結果と一致し続ける）を満たす。請求書帳票（28-8）とは異なり`SortKey`へ得意先コードは加えない。
 
 `CustomerLedgerEntry`は`CustomerCode`／`CustomerName`（売上・入金行のスナップショット列から設定）を持ち、グループ内のどの得意先の伝票かを行単位で識別できる。`CustomerLedgerResult.IsBalanced`は`IsTransactionHistoryOnly`のとき常にtrueへ短絡する（取引履歴のみモードは検算式の対象外）。
 
 **Application（`CustomerLedgerQueryService`）**: `customer.IsBillingRoot`かつ`TaxUnit != Line`（都度得意先は請求集約に一切参加できないためグループ解決自体を省略。`SettlementService`が`TaxUnit.Line`を`RecalculateDetailAsync`へ分岐して同クエリを避けるのと同じ理由）のとき、`Sales`と`Receipts`の両方をグループへ広げる。グループ解決・`Contains`/等値比較の分岐は`SettlementService.RecalculateClosingAsync`・`BillingClosingService`と同じイディオム。
 
-**`Receipts`もグループ展開する**: 業務ルール#4「入金は請求集約先にだけ入る」は入力時のガードに過ぎず、28-3節「既知の制約（`receipts`）」のとおり請求集約元へ変更された得意先に単独時代の入金が残りうる。この入金は消込・請求締めではグループ全体の分として扱われるため、元帳だけ単独スコープのままだと請求集約先の残高が`billing.current_billing_amount`と一致しなくなり、かつ請求集約元の元帳は取引履歴のみで入金を出さないため、その入金がどの元帳にも現れなくなる。
+**`Receipts`もグループ展開する**（28-4節の単独時代の入金を、請求集約先の元帳に計上するため）。
 
 `Billings`の照会は対象得意先自身のコードのままとする。根拠は`HasBillingChangeLockAsync`が請求集約元自身のコードに確定済み`billings`が存在する状態を防いでいること（請求済み売上があればリンク自体が拒否され、単独得意先は常に請求集約先なので確定済み`billings`があればリンクが拒否される）。
 
-`GetBalanceAsOfAsync`は請求集約元に対して`null`を返す（`result.IsTransactionHistoryOnly`を見て判定）。残高0円と区別するため（戻り値は`decimal?`で、唯一の呼び出し元`CustomerLedgerViewModel`が`?? 0m`で受けている）。
+`GetBalanceAsOfAsync`は請求集約元に対して`null`を返す（`result.IsTransactionHistoryOnly`を見て判定。戻り値は`decimal?`で、唯一の呼び出し元`CustomerLedgerViewModel`が`?? 0m`で受けている）。
 
-**Presentation（元帳画面）**: `CustomerLedgerViewModel`は`IsTransactionHistoryOnly`・その反転の`IsBalanceVisible`・案内文`AggregationNotice`を持つ。請求集約元では`GetBalanceAsOfAsync`の呼び出しをスキップし、「「{得意先名}」は請求集約元です。請求・消費税・残高は請求集約先「{コード}」に集約されています。この画面には売上（税抜）のみを表示します。」を表示する（入金入力画面の既存の拒否メッセージと同じくコードのみを出す作法に合わせる）。`CustomerLedgerLineViewModel`は`CustomerLabel`（得意先欄）・`BalanceDisplay`（取引履歴のみモードでは`null`を返し残高欄を空欄にする。`Entry.Balance`が非nullableのため専用コンバーターを作らない既存慣行に従いViewModel側でnullableにしている）を持つ。XAMLは「得意先」列を常時表示し（`GridViewColumn`に`Visibility`がなく条件付き非表示は割に合わないため）、残高列のバインドは`BalanceDisplay`、現在残高・前月繰越・消費税計・入金額計・残高の各表示は`IsBalanceVisible`でまとめて非表示にする。
+**Presentation（元帳画面）**: `CustomerLedgerViewModel`は`IsTransactionHistoryOnly`・その反転の`IsBalanceVisible`・案内文`AggregationNotice`を持つ。請求集約元では`GetBalanceAsOfAsync`の呼び出しをスキップし、「「{得意先名}」は請求集約元です。請求・消費税・残高は請求集約先「{コード}」に集約されています。この画面には売上（税抜）のみを表示します。」を表示する（入金入力画面の既存の拒否メッセージと同じくコードのみを出す作法に合わせる）。`CustomerLedgerLineViewModel`は`CustomerLabel`（得意先欄）・`BalanceDisplay`（取引履歴のみモードでは`null`を返し残高欄を空欄にする。`Entry.Balance`が非nullableのため専用コンバーターを作らない既存慣行に従いViewModel側でnullableにしている）を持つ。XAMLは「得意先」列を常時表示し、残高列のバインドは`BalanceDisplay`、現在残高・前月繰越・消費税計・入金額計・残高の各表示は`IsBalanceVisible`でまとめて非表示にする。
 
 ## 29. 月次締め処理
 
 ### 29-1. 月次締め処理（集計・確定）
 
-全得意先の暦月末売掛残高を`monthly_closings`に確定保存する画面・処理。画面の骨組みは請求締め処理（9章）と同じ。違いは次の2点。
+全得意先の暦月末売掛残高を`monthly_closings`に確定保存する画面・処理。判断理由は`docs/decisions.md`の「締め・請求・月次」「締め済み判定・日付制限」「締め解除・月次締め解除」節。画面の骨組みは請求締め処理（9章）と同じ。違いは次の2点。
 
 - 締め日のコンボボックスは持たない（全得意先が対象）。
 - 請求日の代わりに「集計年月」（暦月）を選ぶ。メイン画面は年を4桁で入力し（初期値は今年）、その年に月次締め済みの年月をコンボボックスから選ぶ（初期値は今月に一番近い月。`MonthlyClosingQueryService.GetClosedMonthsAsync`）。締め確定ボタンは右上にあり、月次締め確定ダイアログで締める年月を、メイン画面と同じく年（4桁入力）と月（1〜12のコンボボックス）で指定して実行する（既定値は前月。当月より後の年月は締められない）。年月は日付ではないため、「日付欄はDatePickerに統一」の対象外。確定中はダイアログに進捗バー（処理済み得意先数／対象得意先数）を表示し、キャンセル（Esc含む）を無効にする。
@@ -1882,7 +1673,7 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 
 | 項目 | 値 |
 |---|---|
-| 当月残高 | 元帳の月末残高（`CustomerLedgerResult.ClosingBalance`）そのまま。完了条件「集計値が元帳の残高と一致する」はこれで満たす |
+| 当月残高 | 元帳の月末残高（`CustomerLedgerResult.ClosingBalance`）そのまま（集計値は元帳の残高と一致する） |
 | 前月残高 | 前月の確定行の当月残高。確定行が無ければ元帳の月初残高 |
 | 売上額・入金額 | 元帳の`SalesTotal`・`ReceiptTotal` |
 | 消費税額 | `当月残高 − 前月残高 − 売上額 + 入金額`で逆算する |
@@ -1905,7 +1696,7 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 - Domain: `MonthlyClosingCalculator`。`CustomerLedgerBuilder`の`ProvisionalTaxBucketsAsOf`は税率別の仮計算税を返し、`ProvisionalTaxAsOf`はその合計を返す。
 - Application（`Closing/`）: `MonthlyClosingService.ConfirmAsync(year, month)`、`MonthlyClosingQueryService.GetByMonthAsync`。`CustomerLedgerQueryService.GetInputAsync`は`GetAsync`から切り出して公開している。`ConfirmAsync`は独自にトランザクションを開き、追跡中の`MonthlyClosing`を最初と最後に破棄する（画面のスコープは複数回の確定をまたぐため、古い状態値を持ち越さない）。
 - 売掛金残高一覧表: `MonthlyClosingQueryService.GetReceivablesBalanceReportAsync`（請求集約元の判定を含む）、`ReceivablesBalanceDocumentBuilder`（`Reports/`）、`ReportKind.ReceivablesBalance`。
-- Presentation: `MonthlyClosingWindow`／`MonthlyClosingViewModel`。メニューは`MNU_MONTHLY`（月次）→`MNU_MONTHLY_CLOSE`（月次締め処理、権限レベル1、`monthly_closing`）（`scripts/014_seed_menu_structure.sql`）。
+- Presentation: `MonthlyClosingWindow`／`MonthlyClosingViewModel`。メニュー: `MNU_MONTHLY_CLOSE`（`monthly_closing`。分類「月次」〔`MNU_MONTHLY`〕、権限レベル1）。
 
 ### 29-2. 確定後のロック
 
@@ -1915,8 +1706,8 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 
 1. **新規登録・日付変更の禁止（保存時にApplication層で検証）**
    - 対象: `SalesService.CreateAsync`（`SalesOperationException`）、`ReceiptEntryService.SaveNewAsync`（`ReceiptEntryException`）、`DetailReceiptEntryService.SaveNewAsync`（`DetailReceiptEntryException`）。25章の請求締めの日付検証の隣で`MonthlyClosedService.CheckEntryAsync`を呼ぶ。
-   - 訂正による日付変更は、訂正後の状態で編集ロックを再評価する既存処理（`SalesService.UpdateAsync`・`ReceiptEntryService.UpdateAsync`・`DetailReceiptEntryService.UpdateAsync`）が同じ判定を使うので、追加の検証は不要。
-   - 画面側の`DisplayDateStart`による制限は付けない（締め済みの月が飛び飛びになるため。25-2・25-5と同じ理由）。締め済みの月を選んで保存するとエラーメッセージで知らせる。
+   - 訂正による日付変更は、訂正後の状態で編集ロックを再評価する処理（`SalesService.UpdateAsync`・`ReceiptEntryService.UpdateAsync`・`DetailReceiptEntryService.UpdateAsync`）が同じ判定を使うので、追加の検証は不要。
+   - 画面側の`DisplayDateStart`による制限は付けない。締め済みの月を選んで保存するとエラーメッセージで知らせる。
 2. **請求集約先の行でもロックする**: 請求集約先の月次行はグループ全体（請求集約元の売上・入金）を含むため、請求集約元に自分の月次行が無くても、請求集約先が確定済みなら請求集約元の売上・入金も登録・訂正・取消できない。判定対象は`database-schema.md` 2.16節の「`customer_code`＋年月」に「請求集約先の行」を足したもの。
 
 ### 29-3. 月次締め解除
@@ -1930,7 +1721,7 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 - **非破壊。** `closing_status`を解除済にし、`released_at`／`released_by`・`updated_by`／`updated_at`を設定する。物理削除しない。他のテーブルは更新しない。編集ロックは導出方式なので、解除すると29-2の判定から外れ、その月の伝票を再び登録・訂正・取消できる。
 - **再確定**は月次締め処理（29-1）が解除済みの行を上書きして確定に戻す（この画面に再確定の機能は置かない）。
 
-実装: `MonthlyClosingReleaseService`（`PreviewAsync`／`ReleaseAsync`。`MonthlyClosingException`を再利用）、`MonthlyClosingReleaseWindow`／`MonthlyClosingReleaseViewModel`。権限レベルによるメニューの出し分けは既存の`MenuTreeBuilderTests`で担保している。
+実装: `MonthlyClosingReleaseService`（`PreviewAsync`／`ReleaseAsync`。`MonthlyClosingException`を再利用）、`MonthlyClosingReleaseWindow`／`MonthlyClosingReleaseViewModel`。権限レベルによるメニューの出し分けは`MenuTreeBuilderTests`で担保している。
 
 ### 補足
 
@@ -1944,7 +1735,7 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 
 ### 30-1. スコープ
 
-コピー機の売上データCSV（1行＝1台分の請求。基本料等の加算行が同一機番の別行で出ることがある）を取り込み、同一機番・同一締日の行を合算して1機番・1締日につき売上1伝票（明細1行）を作成する。取込後に納品書を印字できる。受注は介さない。CSVの定義とサンプルはメーカー出力そのままで、列は**列名（ヘッダー）で引く**（列の並び替え・追加に強くするため）。取込に使う列は次の9つのみ。
+コピー機の売上データCSV（1行＝1台分の請求。基本料等の加算行が同一機番の別行で出ることがある）を取り込み、同一機番・同一締日の行を合算して1機番・1締日につき売上1伝票（明細1行）を作成する。取込後に納品書を印字できる。受注は介さない。CSVの定義とサンプルはメーカー出力そのままで、列は**列名（ヘッダー）で引く**。取込に使う列は次の7つのみ（ユーザ請求CVは3列）。判断理由は`docs/decisions.md`の「マスタ・宛名・請求集約」節（コピー機売上CSV取込）。
 
 | CSV列 | 用途 |
 |---|---|
@@ -1960,8 +1751,8 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 - **合算ルール**: 同一機番・同一締日の成功行を1件にまとめる。金額（税別）は合計、機種名・社外摘要・社内摘要・行番号は最初の行のもの（機種名が異なっても最初の行を採用しエラーにしない）。出力順は最初の出現順。行エラーの行は合算に含めずエラーのまま表示する。プレビューには合算した行数を表示する。
 - **得意先**: 機番→`copier_machines`→得意先コード。得意先名・税区分・端数区分は得意先マスタから取る。機番がマスタに無い行は取込不可（エラー）。
 - **社外摘要**（`slip_remarks`、200字）: `{機種名} モノ{CV} フル{CV} フルP{CV}`（CV＝ユーザ請求CVの3列。空欄は0）。上限超過はエラー。**社内摘要**（`internal_remarks`）: `機番`。
-- **伝票日付**: CSVの「締日」。請求締め済み・月次締め済みの期間に当たる行は取込不可（`SalesService.CreateAsync` の既存検証。画面でも事前に判定して表示する）。
-- **商品**: 売上明細は商品コード必須のため、取込専用の汎用商品1件（コード `COPYCHG`・名称「コピー機利用料」・税種別区分「通常税率」・課税・単位なし。登録手順は `docs/operations.md` 7章）を商品マスタに登録しておく運用とする（暫定。コードは定数。無い・無効なら画面を開いた時点でエラー表示し取込不可）。仕入先と原価は、他の入力画面と同じく商品の主仕入先とその原価（なければ標準原価）を転記する（`ProductSupplierCostService.ResolveDefaultAsync`、`SalesSlipTypeRules.NormalizeCostPrice`）。COPYCHG に主仕入先を設定しなければ、仕入先なし・標準原価（通常は0）になる。**暫定: 機種ごとの税種別・商品の使い分けはしない。**
+- **伝票日付**: CSVの「締日」。請求締め済み・月次締め済みの期間に当たる行は取込不可（`SalesService.CreateAsync` の検証。画面でも事前に判定して表示する）。
+- **商品**: 売上明細は商品コード必須のため、取込専用の汎用商品1件（コード `COPYCHG`・名称「コピー機利用料」・税種別区分「通常税率」・課税・単位なし。登録手順は `docs/operations.md` 7章）を商品マスタに登録しておく運用とする（コードは定数。無い・無効なら画面を開いた時点でエラー表示し取込不可）。仕入先と原価は、他の入力画面と同じく商品の主仕入先とその原価（なければ標準原価）を転記する（`ProductSupplierCostService.ResolveDefaultAsync`、`SalesSlipTypeRules.NormalizeCostPrice`）。COPYCHG に主仕入先を設定しなければ、仕入先なし・標準原価（通常は0）になる。機種ごとの税種別・商品の使い分けはしない。
 - **税区分**: 外税の得意先（請求単位・伝票単位）は、単価をCSVの税別金額（合算後）そのままにする。内税明細単位の得意先は単価が税込のため、税別金額に（1＋伝票日付時点の税率）を掛け、得意先の端数区分で1回だけ丸めて単価にする。税額は `SalesService.CreateAsync` の `SalesTaxAmountAssigner` が確定するので取込側は計算しない。金額は `ConsumptionTaxCalculator.CalculateLineAmount`。
 - **0円・負数**: 税別金額が0以下の行は取込対象外（警告表示。返品・値引は扱わない）。
 - **二重取込防止**: 同一機番・同一締日は1回のみ（`copier_import_histories`、2.6-2節）。取込済みの行はプレビューで「取込済」と表示し取込対象から外す。
@@ -1969,29 +1760,24 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 
 ### 30-3. 画面と操作
 
-メニュー「受注・売上」配下に「コピー機売上CSV取込」（`screen_key=copier_csv_import`、権限1）を追加する。
+メニュー: 「受注・売上」配下の「コピー機売上CSV取込」（`MNU_COPIER_IMPORT`、`copier_csv_import`、権限1）。
 
 1. 「ファイル選択」（`OpenFileDialog`）でCSVを選ぶ。Shift-JISで読む（`CodePagesEncodingProvider` を起動時に登録）。ヘッダー必須の列名が欠けていればエラー。
 2. 読込結果をプレビューのDataGridに表示する（行番号・機番・得意先コード/名・締日・機種名・金額・合算行数・状態）。状態は「取込可」「取込済」「エラー（理由）」「対象外（0円）」（色分け）。取込可の行のみ取込対象。ファイル全体のエラー・パーサーの行エラーも同じ一覧に理由つきで表示し、件数サマリ（取込可の件数・合計金額、取込済・エラー・対象外の件数）を出す。画面表示時に汎用商品を確認し、無い・無効なら警告を表示して「取込実行」を無効にする。
-3. 「取込実行」で取込可の行（合算後の1機番・1締日）を1件ずつ作成する。**1件＝1トランザクション（`CreateAsync` の既存の単位）で全件のAll-or-nothingにはしない。** 行ごとに成功（伝票番号）・失敗（理由）を結果欄へ表示し、失敗行があっても他の行は登録済みになる（再取込時は取込済みとして除外される）。実行前に確認ダイアログを出し、実行中は再実行できない。
-4. 完了後「納品書を印字しますか？」を確認し、Yesなら取込で作成した伝票をプレビューなしで連続印刷する（`DeliveryNoteService.GetAsync`→`DeliveryNoteDocumentBuilder`→`ReportPrintService.Print`→成功時 `MarkIssuedAsync`）。印字は失敗した伝票を除き、作成した全伝票が対象。プリンタは納品書の既存のプリンタ設定に従い（未設定・送信失敗時は `ReportPrintService.Print` が印刷ダイアログを出す）、1枚失敗しても続行して最後に成功・失敗件数を表示する。
+3. 「取込実行」で取込可の行（合算後の1機番・1締日）を1件ずつ作成する。**1件＝1トランザクション（`CreateAsync` の単位）で全件のAll-or-nothingにはしない。** 行ごとに成功（伝票番号）・失敗（理由）を結果欄へ表示し、失敗行があっても他の行は登録済みになる（再取込時は取込済みとして除外される）。実行前に確認ダイアログを出し、実行中は再実行できない。
+4. 完了後「納品書を印字しますか？」を確認し、Yesなら取込で作成した伝票をプレビューなしで連続印刷する（`DeliveryNoteService.GetAsync`→`DeliveryNoteDocumentBuilder`→`ReportPrintService.Print`→成功時 `MarkIssuedAsync`）。印字は失敗した伝票を除き、作成した全伝票が対象。プリンタは納品書のプリンタ設定に従い（未設定・送信失敗時は `ReportPrintService.Print` が印刷ダイアログを出す）、1枚失敗しても続行して最後に成功・失敗件数を表示する。
 
 ### 30-4. コピー機マスタ画面
 
-メニュー「マスタ管理」配下に「コピー機マスタ」（`screen_key=copier_machine_master`、権限1）を追加する。他のマスタと同じ「コード（機番）直接入力＋Enter読込、得意先コード欄でSpace検索、無効化（論理削除）」。得意先は無効でないものに限る。得意先が無効化されたとき紐づく機番が残っていてもよい（取込時に得意先の有効性を検証してエラー行にする）。
+メニュー: 「マスタ管理」配下の「コピー機マスタ」（`MNU_COPIER_MACHINE`、`copier_machine_master`、権限1）。他のマスタと同じ「コード（機番）直接入力＋Enter読込、得意先コード欄でSpace検索、無効化（論理削除）」。得意先は無効でないものに限る。得意先が無効化されたとき紐づく機番が残っていてもよい（取込時に得意先の有効性を検証してエラー行にする）。
 
 ### 30-5. 実装構成
 
 - Domain: `Import/CopierCsvParser`（純粋関数。デコード済み全文→ヘッダーの列名辞書、金額・日付の解析、摘要の組み立て。必須列欠落はファイル全体のエラー、それ以外は行単位のエラー〔機番空・金額/締日不正・列数不足・摘要200字超過〕。空行は無視、各値はTrim。成功行は（機番・締日）で合算し、合算行数を `MergedLineCount` に持つ）。Application: `Sales/CopierCsvFileReader`（Shift-JIS読込）。
 - Application: `CopierMachineService`（CRUD）、`CopierSalesImportService`（`PreviewAsync(rows)`＝機番解決・検証・取込済判定、`ImportAsync(previewRows)`＝1行ずつ `SalesService.CreateAsync` と履歴INSERT。履歴INSERTは `SalesService.CreateAsync` の `beforeSave` コールバックで売上と同一のSaveChanges・トランザクションに載せ、二重取込を防ぐ。汎用商品の有無は `CheckProductAsync` で画面開始時に確認できる。履歴の主キー違反は「取込済」の失敗行として扱う）。
 - Presentation: `CopierMachineMasterWindow/ViewModel`、`CopierSalesImportWindow/ViewModel`。取込画面は他画面と同じくウィンドウ単位のDIスコープ（`WindowService.Show`）で動く。`ImportAsync` が失敗行のあとに `ChangeTracker.Clear()` するため、DbContext を他画面と共有してはならない。
-- DB: `scripts/024_create_copier_machines.sql`（2テーブル）、`scripts/014_seed_menu_structure.sql` へメニュー2項目を追記、`MainMenuViewModel.OpenMenuItem` に2キーを追加、`App.xaml.cs` にDI登録。
-- テスト: Domain単体（パーサー）、Application結合（外側トランザクション＋Rollback方式。機番解決・税額・摘要・二重取込拒否・締め済み拒否）。実機確認で追加したデータは最後に削除する。
-
-### 30-6. 申し送り
-
-- 商品は暫定で固定の1件。機種・摘要区分ごとに商品を分けたい要望が出たら `copier_machines` に商品コードを足す。
-- CSVの「締日」を伝票日付とした根拠はサンプル（`20260920`）から。業務上別の日付を使うなら確認する。
+- DB: `copier_machines`・`copier_import_histories`（`docs/database-schema.md` 2.6-2節）。
+- テスト: Domain単体（パーサー）、Application結合（外側トランザクション＋Rollback方式。機番解決・税額・摘要・二重取込拒否・締め済み拒否）。
 
 ## 31. クエリ実行
 
@@ -2033,7 +1819,7 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
   - `SaveSettingsAsync`: 単価の変更と掛率の変更のリストを1回の `SaveChanges` で保存する。値が null なら無効化、値があれば追加・更新・復活。得意先・商品の存在と有効性、単価・掛率の範囲を検証する。
   - RowVersion の競合は `CustomerProductPriceConcurrencyException`、業務ルール違反は `CustomerProductPriceValidationException`。読込時の RowVersion と現在の行が違えば（読込後に他のユーザーが新規登録した場合を含む）競合として全件拒否する。
 - `CustomerProductPriceMasterViewModel`／`CustomerProductSettingRow`／`CustomerProductPriceMasterWindow`（`Views/Master`）。一覧の行は単価・掛率を文字列で持ち、読込時の文字列との比較で変更を判定する。絞り込みは `ICollectionView` のフィルタで行う。画面を閉じる前の確認は `Closing` イベントで行う。
-- メニューは `scripts/030_add_customer_product_price_menu.sql` で追加し、`scripts/032_merge_customer_product_price_menus.sql` で名称を「得意先／商品／単価・掛率マスタ」に変えて定価掛率のメニューを削除した（014 の再適用はメニューマスタ管理画面での編集内容を失わせるため。028 と同じ方式）。
+- メニュー: `MNU_CUST_PROD_PRICE`（`customer_product_price_master`）。
 
 ---
 
@@ -2052,7 +1838,7 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 
 ---
 
-## 34. 得意先別・商品別売上・粗利
+## 34. 得意先別・商品別・仕入先別売上・粗利
 
 担当者別（33章）・得意先別・商品別・仕入先別の4つの軸を、1つの画面（売上・粗利分析）のタブで切り替える（タブは見出しだけで、年・月、一覧、合計、CSV保存は全タブ共通。タブを切り替えると一覧を取り直す）。得意先別・商品別・仕入先別は担当者別と同じ構成で、軸だけが違う。暦月単位で売上額・原価・粗利・粗利率を表示し、集計結果は保存せず表示のたびに`sales`から集計する。入力（年・月、変えると自動再取得）、売上額・原価・粗利・粗利率の定義、取消済みを含めない点は33章と同じ。
 
@@ -2063,7 +1849,7 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 
 - **一覧の操作（分析の3画面共通）**: 列見出しのクリックでその列の昇順／降順に並べ替える（見出しに▲▼を表示）。初期表示は粗利の降順。粗利がマイナスの行は、粗利・粗利率を赤字で表示する（合計の粗利も同様。CSV保存には影響しない）。「CSV保存」は表示されている並び順のまま、ヘッダー付き・Shift_JISで保存する（金額は桁区切りなしの数値、粗利率は小数1桁。売上額0の粗利率は空欄）。
 
-実装: `SalesSummaryQueryService`（`Application/Analysis`）、`SalesSummaryWindow`／`SalesSummaryViewModel`（`Analysis`。軸は選択中のタブ`SelectedTabIndex`＝`SalesSummaryKind`で、担当者別は`EmployeeSalesQueryService`の結果を`SalesSummaryItem`へ変換して同じ一覧に載せる。列見出しは軸に合わせてコードビハインドで差し替える）。仕入先別のクエリは`SalesSummaryQueryService.GetBySupplierAsync`。メニューは`scripts/035`・`036`で分類「分析」に3項目を作り、`scripts/038_merge_analysis_menus.sql`で`MNU_SALES_ANALYSIS`（権限レベル1、`sales_analysis`）の1項目にまとめた。
+実装: `SalesSummaryQueryService`（`Application/Analysis`）、`SalesSummaryWindow`／`SalesSummaryViewModel`（`Analysis`。軸は選択中のタブ`SelectedTabIndex`＝`SalesSummaryKind`で、担当者別は`EmployeeSalesQueryService`の結果を`SalesSummaryItem`へ変換して同じ一覧に載せる。列見出しは軸に合わせてコードビハインドで差し替える）。仕入先別のクエリは`SalesSummaryQueryService.GetBySupplierAsync`。メニュー: 分類「分析」の`MNU_SALES_ANALYSIS`（`sales_analysis`、権限レベル1）。
 
 ---
 
@@ -2076,11 +1862,11 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 - **追加**: 有効な同じ施行日の行があれば拒否する。削除済みの同じ施行日の行があれば、その行を復活させて税率を上書きする（主キーが施行日のため、新しい行を挿入できない）。
 - **修正**: 変えられるのは税率だけ。施行日は主キーのため変更できず、直したいときは削除して追加し直す。
 - **削除**: 論理削除（`is_deleted`）。有効な行が最後の1件のときは拒否する（0件になると受注入力・売上入力で税率を解決できなくなる）。
-- **伝票がある期間の保護**: 追加・修正・削除のいずれも、対象の行が受け持つ期間（追加は、追加後にその行が受け持つ期間）に未削除の受注（`order_slip.order_date`）または売上（`sales.slip_date`）の明細が1件でもあれば拒否する。登録済みの伝票は税率を自分で持つので影響しないが、古い伝票の訂正で明細を足すと、変わった後の税率が入って1枚の伝票に税率が混ざるため。
+- **伝票がある期間の保護**: 追加・修正・削除のいずれも、対象の行が受け持つ期間（追加は、追加後にその行が受け持つ期間）に未削除の受注（`order_slip.order_date`）または売上（`sales.slip_date`）の明細が1件でもあれば拒否する（判断理由は`docs/decisions.md`の「税・端数」節）。
 - **入力値**: 税率は0以上100未満、小数2桁まで（`decimal(5,2)`）。標準税率と軽減税率の大小は問わない。
 - **排他**: `row_version`で楽観的排他制御する。競合時は警告して一覧を取り直す。
 - **反映**: 税率は受注入力・売上入力が画面を開いたときに読み込むため、開いている画面には反映されず、開き直すと反映される。請求・月次締め・帳票は`tax_rates`を読まない（伝票の`tax_rate`を使う）ので影響しない。
-- メニューは`scripts/039_add_tax_rate_menu.sql`で追加した。
+- メニュー: `MNU_TAX_RATE`（`tax_rate_master`）。
 
 実装: `TaxRateService`（`Application/Master`。業務ルールはここに集約し、例外は`TaxRateValidationException`・`TaxRateConcurrencyException`）、`TaxRateMasterViewModel`、`TaxRateMasterWindow`。一覧の取得は`TaxRateQueryService`を使う。
 
@@ -2097,7 +1883,7 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 - **排他**: `row_version`で楽観的排他制御する。競合時は警告し、読み込み直す。
 - **登録後**: 画面を起動直後の状態へ戻す（`docs/product-spec.md` UI/UX節）。
 
-実装: `SupplierService`（`Application/Master`。`GetSuppliersAsync`〔有効のみ〕・`GetByCodeAsync`〔無効化済みを含む。訂正で読み込んだ明細の名称表示用〕・`GetActiveByCodeAsync`〔有効のみ。明細・商品マスタでの指定の検証用〕・登録・更新・無効化。`SupplierValidationException`・`SupplierConcurrencyException`）、`SupplierMasterWindow`／`SupplierMasterViewModel`、`SupplierMasterSearchDialog`／`SupplierMasterSearchDialogViewModel`。メニューは`scripts/041_add_supplier_master_menu.sql`で追加した。
+実装: `SupplierService`（`Application/Master`。`GetSuppliersAsync`〔有効のみ〕・`GetByCodeAsync`〔無効化済みを含む。訂正で読み込んだ明細の名称表示用〕・`GetActiveByCodeAsync`〔有効のみ。明細・商品マスタでの指定の検証用〕・登録・更新・無効化。`SupplierValidationException`・`SupplierConcurrencyException`）、`SupplierMasterWindow`／`SupplierMasterViewModel`、`SupplierMasterSearchDialog`／`SupplierMasterSearchDialogViewModel`。メニュー: `MNU_SUPPLIER_MASTER`（`supplier_master`）。
 
 **商品マスタの主仕入先**: 商品マスタ画面の「主仕入先」欄（`Space`で検索、`Enter`で名称を照会、空欄＝なし）。`ProductService`は、主仕入先を変えたときだけ有効な仕入先かを検証する（変えずに保存し直すだけなら、指定先が後から無効化されていても拒否しない。得意先マスタの振込先口座と同じ方針）。
 
@@ -2130,17 +1916,17 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
   - `GetSettingsAsync`: 有効な商品の全件に、仕入先の原価と RowVersion を付けて返す。無効化済みの行は原価を null（空欄）、RowVersion は持たせる。
   - `SaveSettingsAsync`: 原価の変更のリストを1回の `SaveChanges` で保存する。値が null なら無効化、値があれば追加・更新・復活。仕入先・商品の存在と有効性、原価の範囲を検証する。
   - `GetSelectableCostsAsync`: 商品検索の「マスタから」軸が商品マスタに LEFT JOIN する、有効な原価行（有効な仕入先のものだけ）を商品コード・仕入先コード順に返す。検索モーダルが全件を読み込み、メモリで商品と結合して並べる。
-  - `ResolveDefaultAsync(productCode)`: 商品コードの直接入力・コピー機売上取込の（主仕入先, 原価）。`ResolveCostAsync(productCode, supplierCode?)`: 指定した仕入先の原価（仕入先が null、または有効な原価行が無ければ標準原価）。呼び出し元はすべて非同期のため、単価の `UnitPriceResolver` のような事前読込は持たず、1回の呼び出しで1〜2クエリで引く。
+  - `ResolveDefaultAsync(productCode)`: 商品コードの直接入力・コピー機売上取込の（主仕入先, 原価）。`ResolveCostAsync(productCode, supplierCode?)`: 指定した仕入先の原価（仕入先が null、または有効な原価行が無ければ標準原価）。事前読込は持たず、1回の呼び出しで1〜2クエリで引く。
   - RowVersion の競合は `ProductSupplierCostConcurrencyException`、業務ルール違反は `ProductSupplierCostValidationException`。読込時の RowVersion と現在の行が違えば（読込後に他のユーザーが新規登録した場合を含む）競合として全件拒否する。
 - `ProductSupplierCostMasterViewModel`／`ProductSupplierCostRow`／`ProductSupplierCostMasterWindow`（`Views/Master`）。一覧の行は原価を文字列で持ち、読込時の文字列との比較で変更を判定する。絞り込みは `ICollectionView` のフィルタで行う。画面を閉じる前の確認は `Closing` イベントで行う。
 - 明細行の仕入先は表示のみ。仕入先と原価の設定は `SlipLineViewModel.ApplySupplier` に一本化し、商品検索モーダルを通る経路は選択結果（`ProductSelection`の仕入先・原価）から、検索を通らない経路（商品コードの直接入力・保存済み明細の読込）は `SlipLineSupplierHelper`（`ViewModels/Common`）が解決した値から設定する。
-- メニューは `scripts/042_add_product_supplier_cost_menu.sql` で追加した（014 の再適用はメニューマスタ管理画面での編集内容を失わせるため。041 と同じ方式）。
+- メニュー: `MNU_SUPPLIER_COST`（`product_supplier_cost_master`）。
 
 ---
 
 ## 38. 商品マスタExcel取込
 
-システム管理配下の「商品マスタExcel取込」（`screen_key=product_excel_import`、権限8）。Excel（.xlsx）の商品一覧から商品マスタ（`products`）を新規登録・上書き更新する。マスタを一括で書き換えるため管理者用とする。
+システム管理配下の「商品マスタExcel取込」（`screen_key=product_excel_import`、権限8）。Excel（.xlsx）の商品一覧から商品マスタ（`products`）を新規登録・上書き更新する。マスタを一括で書き換えるため権限8とする。
 
 - **ファイル**: 1行目の見出し名で列を引く（必要な見出しは 商品コード／ブランド名／商品名／品番／JANコード／表示定価／最新価格相当。他の列・列の並びは問わない）。必要な見出しがすべて揃った最初のシートを読む。揃ったシートが無ければファイル全体のエラー。Excelで開いたままでも読める。
 - **項目の対応**: 各値は前後の空白（全角を含む）を除き、文字列「NULL」は空とみなす。数値セルの商品コード・JANコードは整数の文字列にする。
@@ -2156,27 +1942,27 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 | カナ・規格・単位 | 新規は空 |
 | 外税単価・内税単価 | 新規は0 |
 
-- **新規／更新**: 未登録の商品コードは新規登録する。登録済み（無効化済みを含む）の商品コードは、商品名・JANコード・標準原価・定価だけを上書きし、カナ・規格・単位・単価・税種別・主仕入先・無効化状態は変えない（画面で手直しした項目を残すため）。無効化済みの商品は更新後も無効のまま。
+- **新規／更新**: 未登録の商品コードは新規登録する。登録済み（無効化済みを含む）の商品コードは、商品名・JANコード・標準原価・定価だけを上書きし、カナ・規格・単位・単価・税種別・主仕入先・無効化状態は変えない。無効化済みの商品は更新後も無効のまま。
 - **行エラー**: 商品コードが空・20文字超・ファイル内で重複／商品名が空・200文字超／JANコードが13文字超／表示定価・最新価格相当が空・数値でない・負。エラー行は取り込まない。空行は無視する。
 - **画面**: 「ファイル選択」またはドラッグ＆ドロップで読み込み、全行をプレビューする（行・商品コード・商品名・JANコード・標準原価・定価・状態〔新規／更新／エラー〕・理由）。件数サマリ（新規・更新・エラー）を出す。「取込実行」で確認ダイアログを出し、エラー以外の行を取り込む。取込後は同じ読込結果では再実行できない（読み込み直す）。
 - **トランザクション**: 全件を1回の SaveChanges（1トランザクション）で保存し、1件でも失敗すれば何も反映しない。新規か更新かは取込実行時に登録状況を見直して決める（プレビュー後に他の端末で登録された商品は更新になる）。監査列にはログイン中の社員コードを入れる。
 
-実装: `ProductExcelImportService`（`Application/Master`。`Parse(stream)`〔DBを見ない解析〕・`ReadAsync(path)`〔解析＋新規／更新の判定〕・`ImportAsync(rows)`）、`ProductExcelImportWindow`／`ProductExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。Excelの読込は ClosedXML。メニューは`scripts/045_add_product_excel_import_menu.sql`で追加した。
+実装: `ProductExcelImportService`（`Application/Master`。`Parse(stream)`〔DBを見ない解析〕・`ReadAsync(path)`〔解析＋新規／更新の判定〕・`ImportAsync(rows)`）、`ProductExcelImportWindow`／`ProductExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。Excelの読込は ClosedXML。メニュー: `MNU_PRODUCT_IMPORT`（`product_excel_import`）。
 
 ---
 
 ## 39. 得意先マスタExcel取込
 
-システム管理配下の「得意先マスタExcel取込」（`screen_key=customer_excel_import`、権限8）。得意先から回収したExcel（.xlsx）の一覧を、得意先マスタ（`customers`）へ**新規登録**する。初期登録用で、**登録済みの得意先コードは上書きせずエラーにする**（締日・税区分・端数区分は登録後に変更できないため、上書き更新の経路を作らない）。
+システム管理配下の「得意先マスタExcel取込」（`screen_key=customer_excel_import`、権限8）。得意先から回収したExcel（.xlsx）の一覧を、得意先マスタ（`customers`）へ**新規登録**する。初期登録用で、**登録済みの得意先コードは上書きせずエラーにする**。
 
 - **テンプレート**: `docs/得意先マスタ登録テンプレート.xlsx`（「得意先入力」シート＋「区分の意味」シート）。入力欄は得意先マスタ画面の項目と同じ18列。締日・税区分・端数区分・代表者印字は数値コード、請求書フォーマットは A／B のまま入力してもらい、意味は「区分の意味」シートに載せる。入力規則（ドロップダウン・桁数・組み合わせ）と、行ごとの「チェック結果」列（S列。エラー行は赤）を持つが、貼り付けは入力規則をすり抜けるため、取込側でも同じ検証をやり直す。
-- **ファイル**: 1行目の見出し名で列を引く（必須の見出しは 得意先コード／得意先名／締日／税区分／端数区分／代表者印字。それ以外の列は見出しがあれば読む。請求書フォーマットの見出しが無い旧テンプレートは全行 A として読む）。必須の見出しが揃った最初のシートを読む。**テンプレートは2〜4行目が説明・入力例のため、データは5行目から読む**。全項目が空の行は無視する。値の前後の空白（全角を含む）は除く。Excelで開いたままでも読める。
+- **ファイル**: 1行目の見出し名で列を引く（必須の見出しは 得意先コード／得意先名／締日／税区分／端数区分／代表者印字。それ以外の列は見出しがあれば読む。請求書フォーマットの見出しが無いファイルは全行 A として読む）。必須の見出しが揃った最初のシートを読む。**テンプレートは2〜4行目が説明・入力例のため、データは5行目から読む**。全項目が空の行は無視する。値の前後の空白（全角を含む）は除く。Excelで開いたままでも読める。
 - **行エラー（ファイル内で判定）**: 得意先コードが空・半角10文字超・ファイル内で重複／得意先名が空／各項目の桁数超過（名称60・カナ60・郵便番号8・住所100・電話20・FAX20・担当者名40・各コード10）／締日が 0・1〜31・99 以外／税区分・端数区分が 1〜3 以外／代表者印字が 0・1 以外／請求書フォーマットが A・B・空欄（＝A）以外（小文字は可）／締日と税区分の組み合わせ不正（締日0＝税区分3、締日1〜31・99＝税区分1か2）／振込先口座1と2が同一。
 - **行エラー（DBとの突き合わせ）**: 登録済み（無効化済みを含む）の得意先コード／営業担当社員コードが社員マスタに無い（無効化済み含む）／振込先口座が口座マスタに無い（無効化済み含む）／請求得意先コードの検証（`BillingAggregationValidator`。都度得意先は集約元になれない、集約先が実在し自身が集約先であること、締日・税区分・端数区分の一致）。集約先はDB上の得意先でも、同じファイルの新規行でもよい。集約先の行がエラーで取り込まれない場合、その集約元の行も取り込めない。請求得意先コードが空欄なら自分自身（単独で請求）。
 - **画面**: 「ファイル選択」またはドラッグ＆ドロップで読み込み、全行をプレビューする（行・得意先コード・得意先名・締日・税区分・端数区分・請求得意先・状態〔新規／エラー〕・理由）。件数サマリを出し、「取込実行」で確認ダイアログを出して、エラー以外の行を登録する。取込後は同じ読込結果では再実行できない（読み込み直す）。
-- **トランザクション**: 全件を1トランザクションで登録し、1件でも失敗すれば何も反映しない。実行直前にDBとの突き合わせをやり直し、プレビュー後に新たなエラーが出ていれば何も登録せずにエラーを表示する（読み込み直す）。請求集約先と集約元はEFが複合FKを認識できず同一の `SaveChanges` で挿入できないため、まず全件を「請求得意先＝自分自身」で登録し、次に集約元の請求得意先コードを更新する（`docs/database-schema.md` 2.1節）。監査列にはログイン中の社員コードを入れる。
+- **トランザクション**: 全件を1トランザクションで登録し、1件でも失敗すれば何も反映しない。実行直前にDBとの突き合わせをやり直し、プレビュー後に新たなエラーが出ていれば何も登録せずにエラーを表示する（読み込み直す）。まず全件を「請求得意先＝自分自身」で登録し、次に集約元の請求得意先コードを更新する（`docs/database-schema.md` 2.1節）。監査列にはログイン中の社員コードを入れる。
 
-実装: `CustomerExcelImportService`（`Application/Master`。`Parse(stream)`〔DBを見ない解析〕・`ReadAsync(path)`〔解析＋DB突き合わせ〕・`ImportAsync(rows)`）、`CustomerExcelImportWindow`／`CustomerExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。Excelの読込は ClosedXML。締日と税区分の組み合わせ判定は `CustomerService.IsValidTaxUnitClosingDayCombo` を共用する。メニューは`scripts/046_add_customer_excel_import_menu.sql`で追加した。
+実装: `CustomerExcelImportService`（`Application/Master`。`Parse(stream)`〔DBを見ない解析〕・`ReadAsync(path)`〔解析＋DB突き合わせ〕・`ImportAsync(rows)`）、`CustomerExcelImportWindow`／`CustomerExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。Excelの読込は ClosedXML。締日と税区分の組み合わせ判定は `CustomerService.IsValidTaxUnitClosingDayCombo` を共用する。メニュー: `MNU_CUSTOMER_IMPORT`（`customer_excel_import`）。
 
 ---
 
@@ -2192,7 +1978,7 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 - **画面**: 「ファイル選択」またはドラッグ＆ドロップで読み込み、全行をプレビューする（行・機番・得意先コード・得意先名・備考・状態〔新規／更新／エラー〕・理由）。件数サマリを出し、「取込実行」で確認ダイアログを出して、エラー以外の行を取り込む。取込後は同じ読込結果では再実行できない（読み込み直す）。
 - **トランザクション**: 全件を1回の SaveChanges（1トランザクション）で保存し、1件でも失敗すれば何も反映しない。実行直前にDBとの突き合わせをやり直し、プレビュー後に新たなエラーが出ていれば何も登録せずにエラーを表示する（読み込み直す）。新規か更新かは見直した結果で決める。監査列にはログイン中の社員コードを入れる。
 
-実装: `CopierExcelImportService`（`Application/Master`。`Parse(stream)`〔DBを見ない解析〕・`ReadAsync(path)`〔解析＋DB突き合わせ〕・`ImportAsync(rows)`）、`CopierExcelImportWindow`／`CopierExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。見出しの特定とセルの読み取りは、得意先取込と共通の `ExcelImportReader`（`Application/Master`）。メニューは`scripts/047_add_copier_excel_import_menu.sql`で追加した。
+実装: `CopierExcelImportService`（`Application/Master`。`Parse(stream)`〔DBを見ない解析〕・`ReadAsync(path)`〔解析＋DB突き合わせ〕・`ImportAsync(rows)`）、`CopierExcelImportWindow`／`CopierExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。見出しの特定とセルの読み取りは、得意先取込と共通の `ExcelImportReader`（`Application/Master`）。メニュー: `MNU_COPIER_XLSX`（`copier_excel_import`）。
 
 ---
 
@@ -2207,9 +1993,9 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 - **行エラー（DBとの突き合わせ）**: 得意先が無い・無効化済み／商品が無い・無効化済み（32章の登録と同じ条件）。
 - **新規／更新**: 値のある単価または掛率が、**有効な登録を上書きする**行は「更新」、それ以外（未登録への追加、無効化済みの復活）は「新規」。無効化済みの組み合わせに値を入れると有効に戻り、値は新しい値になる（32-2節と同じ）。
 - **画面**: 「ファイル選択」またはドラッグ＆ドロップで読み込み、全行をプレビューする（行・得意先コード・得意先名・商品コード・商品名・単価・掛率・状態〔新規／更新／エラー〕・理由）。件数サマリを出し、「取込実行」で確認ダイアログを出して、エラー以外の行を取り込む。取込後は同じ読込結果では再実行できない（読み込み直す）。
-- **トランザクション**: 全件を1回の SaveChanges（1トランザクション）で保存し、1件でも失敗すれば何も反映しない。実行直前にDBとの突き合わせをやり直し、プレビュー後に新たなエラーが出ていれば何も登録せずにエラーを表示する（読み込み直す）。Excelの値を正とするため、32章の画面と違い行ごとの RowVersion の照合はしない。監査列にはログイン中の社員コードを入れる。
+- **トランザクション**: 全件を1回の SaveChanges（1トランザクション）で保存し、1件でも失敗すれば何も反映しない。実行直前にDBとの突き合わせをやり直し、プレビュー後に新たなエラーが出ていれば何も登録せずにエラーを表示する（読み込み直す）。32章の画面と違い行ごとの RowVersion の照合はしない。監査列にはログイン中の社員コードを入れる。
 
-実装: `CustomerProductPriceExcelImportService`（`Application/Master`。`Parse(stream)`・`ReadAsync(path)`・`ImportAsync(rows)`）、`CustomerProductPriceExcelImportWindow`／`CustomerProductPriceExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。単価・掛率の範囲定数は `CustomerProductPriceService` と共用する。メニューは`scripts/048_add_customer_product_price_excel_import_menu.sql`で追加した。
+実装: `CustomerProductPriceExcelImportService`（`Application/Master`。`Parse(stream)`・`ReadAsync(path)`・`ImportAsync(rows)`）、`CustomerProductPriceExcelImportWindow`／`CustomerProductPriceExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。単価・掛率の範囲定数は `CustomerProductPriceService` と共用する。メニュー: `MNU_PRICE_IMPORT`（`customer_product_price_excel_import`）。
 
 ---
 
@@ -2224,7 +2010,7 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 - **画面**: 「ファイル選択」またはドラッグ＆ドロップで読み込み、全行をプレビューする（行・仕入先コード・仕入先名・電話番号・先方担当者・状態〔新規／更新／エラー〕・理由）。件数サマリを出し、「取込実行」で確認ダイアログを出して、エラー以外の行を取り込む。取込後は同じ読込結果では再実行できない（読み込み直す）。
 - **トランザクション**: 全件を1回の SaveChanges（1トランザクション）で保存し、1件でも失敗すれば何も反映しない。新規か更新かは取込実行時に登録状況を見直して決める（プレビュー後に他の端末で登録された仕入先は更新になる）。監査列にはログイン中の社員コードを入れる。
 
-実装: `SupplierExcelImportService`（`Application/Master`。`Parse(stream)`〔DBを見ない解析〕・`ReadAsync(path)`〔解析＋新規／更新の判定〕・`ImportAsync(rows)`）、`SupplierExcelImportWindow`／`SupplierExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。見出しの特定とセルの読み取りは `ExcelImportReader`（`Application/Master`）。メニューは`scripts/049_add_supplier_excel_import_menu.sql`で追加した。
+実装: `SupplierExcelImportService`（`Application/Master`。`Parse(stream)`〔DBを見ない解析〕・`ReadAsync(path)`〔解析＋新規／更新の判定〕・`ImportAsync(rows)`）、`SupplierExcelImportWindow`／`SupplierExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。見出しの特定とセルの読み取りは `ExcelImportReader`（`Application/Master`）。メニュー: `MNU_SUPPLIER_XLSX`（`supplier_excel_import`）。
 
 ---
 
@@ -2239,6 +2025,6 @@ DBスキーマ（`scripts/020_add_billing_customer_code.sql`）・エンティ�
 - **画面**: 「ファイル選択」またはドラッグ＆ドロップで読み込み、全行をプレビューする（行・社員コード・社員名・カナ・権限レベル・状態〔新規／更新／エラー〕・理由）。件数サマリを出し、「取込実行」で確認ダイアログを出して、エラー以外の行を取り込む。取込後は同じ読込結果では再実行できない（読み込み直す）。
 - **トランザクション**: 全件を1回の SaveChanges（1トランザクション）で保存し、1件でも失敗すれば何も反映しない。新規か更新かは取込実行時に登録状況を見直して決める（プレビュー後に他の端末で登録された社員は更新になる）。監査列にはログイン中の社員コードを入れる。
 
-実装: `EmployeeExcelImportService`（`Application/Master`。`Parse(stream)`〔DBを見ない解析〕・`ReadAsync(path)`〔解析＋新規／更新の判定〕・`ImportAsync(rows)`）、`EmployeeExcelImportWindow`／`EmployeeExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。見出しの特定とセルの読み取りは `ExcelImportReader`（`Application/Master`）。メニューは`scripts/051_add_employee_excel_import_menu.sql`で追加した。
+実装: `EmployeeExcelImportService`（`Application/Master`。`Parse(stream)`〔DBを見ない解析〕・`ReadAsync(path)`〔解析＋新規／更新の判定〕・`ImportAsync(rows)`）、`EmployeeExcelImportWindow`／`EmployeeExcelImportViewModel`（`Views/Master`・`ViewModels/Master`）。見出しの特定とセルの読み取りは `ExcelImportReader`（`Application/Master`）。メニュー: `MNU_EMPLOYEE_XLSX`（`employee_excel_import`）。
 
 ---

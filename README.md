@@ -10,7 +10,7 @@
 | 運用・障害対応・データ補正 | [`docs/operations.md`](docs/operations.md) |
 | 配布・リリース | [`docs/release.md`](docs/release.md) |
 | 作業ルール・文書の地図 | [`CLAUDE.md`](CLAUDE.md) |
-| 業務仕様・用語・業務フロー | [`docs/product-spec.md`](docs/product-spec.md) |
+| 業務仕様・範囲・用語・業務フロー | [`docs/product-spec.md`](docs/product-spec.md) |
 | 構成・層の責務・規約 | [`docs/architecture.md`](docs/architecture.md) |
 | 画面ごとの設計 | [`docs/design_document.md`](docs/design_document.md) |
 | DB 設計・スキーマ変更の運用 | [`docs/database-schema.md`](docs/database-schema.md) |
@@ -23,17 +23,15 @@
 bmcs_app.sln
 src/      bmcs_app（WPF・起動プロジェクト）／bmcs_app.Application／bmcs_app.Infrastructure／bmcs_app.Domain
 tests/    bmcs_app.Domain.Tests（DB不要）／bmcs_app.Application.Tests（開発用DBへの結合テスト）
-scripts/  DDL・初期データの連番SQL（001〜）。開発用の seed／reset スクリプトを含む
+scripts/  v1.0 ベースライン（000_v1.0_schema／000_v1.0_seed）と以降の連番SQL（052〜）。開発用の seed／reset を含む
 docs/     設計・運用ドキュメント
-TODO.md   開発タスク一覧
+TODO.md   残タスク
 ```
 
-## 各種設定ファイル
-- connection string
-    appsettings.Development.json
+## 端末ごとの設定ファイル
 
-- printer
-    bmcs_config.json
-
-- qqcs
-    bmcs_queries.xml
+| ファイル | 内容 |
+|---|---|
+| `appsettings.Development.json` | 接続文字列（`docs/setup.md` 3章、`docs/release.md` 4章） |
+| `bmcs_config.json` | プリンタ設定（`docs/release.md` 5章） |
+| `bmcs_queries.xml` | クエリ実行画面のクエリ定義（`docs/release.md` 6章） |

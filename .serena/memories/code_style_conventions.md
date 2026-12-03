@@ -6,7 +6,7 @@
 - Nullable参照型 **有効**、null関連警告は **エラー扱い**（`Directory.Build.props`の`WarningsAsErrors=nullable`）。伝票金額・消込を扱うため、null起因の実行時例外を実装時に潰す方針。
 - `LangVersion=latest`, `ImplicitUsings=enable`。
 - 非同期処理を適切に使い、DBアクセス等でUIスレッドをブロックしない。
-- リポジトリ抽象化・DIによる差し替えを見据えた抽象化は**行わない**（過剰設計を避ける方針、TODO.md）。**例外: `IUnitPriceCalculator`（単価決定ロジック）は将来の掛け率マスタ実装を見据えてインターフェース化している（M-3・2026-09-10、既定方針への明示的な例外としてユーザー確認済み）。** 他の計算ロジック（`ConsumptionTaxCalculator`、`SalesTaxAmountAssigner`等）は原則どおり static クラスのまま。
+- リポジトリ抽象化・DIによる差し替えを見据えた抽象化は**行わない**（過剰設計を避ける方針、`docs/decisions.md`）。**例外: `IUnitPriceCalculator`（単価決定ロジック）はインターフェース化している（既定方針への明示的な例外。理由は `docs/decisions.md`）。** 他の計算ロジック（`ConsumptionTaxCalculator`、`SalesTaxAmountAssigner`等）は原則どおり static クラスのまま。
 - 編集ロック判定・消込再計算等のユースケース固有ロジックは、専用クラスを新設するかサービスの public メソッドに直接実装するかを都度判断する（判定条件が数行程度でDomain純粋関数へ抽出する再利用先が無ければ、サービスのメソッドに留める。`ReceiptEntryService.EvaluateEditLockAsync`が例。複数エンティティのプロパティを見る分岐が複雑なら`SalesEditLockEvaluator`のようにDomain層へ抽出する）。
 
 ## 層の依存規約
@@ -27,7 +27,7 @@
 
 ## ドキュメント運用
 - DB関連の詳細（設計方針・スキーマ・未確定事項）は必ず`docs/database-schema.md`に書き、`CLAUDE.md`や他docsには書かない。
-- 暫定設定を採用した場合は必ず`docs/`に「暫定」と明記して記録する（TODO.md）。
+- 暫定設定を採用した場合は必ず`docs/`に「暫定」と明記して記録する（`CLAUDE.md` 作業ルール）。
 - 画面番号（SCR-xxx等）は暫定のため使わず、画面は名称で参照する。
 
 ## テスト（件数は変動するため`dotnet test`の実行結果を都度確認すること。開発DBでは`Application.Tests`の一部が変更前から失敗する。suggested_commands参照）

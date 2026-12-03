@@ -25,14 +25,14 @@ src/
 tests/
  ├─ bmcs_app.Domain.Tests/     … DB不要の単体テスト（xUnit v2）。消費税計算・単価決定・税額分岐・編集ロック判定等
  └─ bmcs_app.Application.Tests/… 開発用ライブDBへの結合テスト（DevDatabaseFixtureで実接続）。採番・各画面の登録/訂正/取消・消込・フェーズレビュー
-scripts/                       … DDL（001, 002, ... 連番。適用済みは改変しない）、seed_dev_data.sql
+scripts/                       … v1.0 ベースライン（000_v1.0_schema/seed）と以降の連番SQL（052〜。適用済みは改変しない）、seed_dev_data.sql 等
 docs/                          … 設計文書（下記）
 ```
 
-**進捗（2026-11-07時点）**: Phase 0〜12（親子請求）・月次締め・帳票・売上粗利分析・文書整備（DOC-1〜3）まで完了し、運用文書（`docs/setup.md`・`operations.md`・`release.md`）も整備済み。9月末以降に加わった主な機能: タイル型メインメニュー（カテゴリ色分けなし）、売上・粗利分析（担当者別・得意先別・商品別・仕入先別をタブ切替の1画面）、得意先×商品の単価・定価掛率マスタ、商品のJANコード・定価、コピー機CSV取込・コピー機マスタ、納品書一括発行、消費税率マスタ管理、仕入先マスタ・仕入先別原価（商品×仕入先）、起動時スプラッシュ。残りの未完は`TODO.md`の`[ ]`行（X-3 設計残課題、X-4 設計資料の同期、X-8 締め入金の消込廃止の検討〔未決定〕、X-9 ベータ区切りでのスクリプトのベースライン化〔時期未定〕）。詳細は`TODO.md`（各Phaseの完了行に実装の要点が記録されている）。`scripts/`の連番は043（`043_add_slip_supplier_code.sql`）まで適用済み。
+**状態**: v1.0 として本番リリース済み（git タグ `v1.0`）。残タスクは `TODO.md`。
 - 月次締め（Phase 9、詳細は`docs/design_document.md` 29章）: `Application/Closing/`に`MonthlyClosingService`（確定。全得意先を暦月単位、独自トランザクション）・`MonthlyClosingReleaseService`（解除。年月単位一括・非破壊・All-or-nothing）・`MonthlyClosingQueryService`（一覧）・`MonthlyClosedService`（月次締め済み判定の集約。編集ロックと新規登録の禁止の両方が使う）。計算は`Domain/Calculations/MonthlyClosingCalculator`（当月残高＝元帳の月末残高、前月残高＝前月確定行の当月残高（無ければ元帳の月初残高）、消費税額＝逆算で差を吸収。請求集約元の行は自社売上と税率別対価額のみ）。画面は`Views|ViewModels/Closing/`（`MonthlyClosingWindow`、`MonthlyClosingReleaseWindow`）。元帳の入力組み立ては`CustomerLedgerQueryService.GetInputAsync`に切り出し済み。
 - 月次締め済みの判定＝`monthly_closings`に「月末日一致・確定・`customer_code`が売上の得意先またはその請求集約先」の行がある（請求集約先の行でも請求集約元の伝票をロック）。締め済みの月への売上・入金（締め入金・明細入金）の新規登録も保存時に拒否（9-2）。
-- 権限はメニュー単位のみ（C-8）。「月次締め解除処理」はレベル9のメニュー（`scripts/014_seed_menu_structure.sql`、テーブル名は`menus`）。
+- 権限はメニュー単位のみ。「月次締め解除処理」はレベル9のメニュー（テーブル `menus`。権限はメニューマスタ管理画面で変更できる）。
 - 得意先元帳（Phase 8）: 得意先・期間のいずれかを変更すると自動的に再表示する（`CustomerLedgerViewModel`。2026-09-17、専用の「表示」ボタンは撤去。F5キーは手動再表示用に残す）。
 - 帳票基盤（Phase 10）は`src/bmcs_app/Reports/`配下。`ReportDocumentBuilder`（A4寸法・`Tb`/`HLine`・宛先ブロック・明細1行描画等の描画プリミティブ、抽象メンバー無し）と、改ページを伴う単一フロー帳票（請求書`InvoiceDocumentBuilder`・明細請求書`DetailInvoiceDocumentBuilder`）用のテンプレートメソッドを持つ`PagedReportDocumentBuilder`（`ReportDocumentBuilder`を継承、`Build()`と単一フロー用抽象メンバーを持つ）に分割されている（2026-09-17）。納品書`DeliveryNoteDocumentBuilder`は改ページの考え方が異なる（ミシン目入りA4に「納品書（控）」「請求書」「納品書」を3段複写で印字。1セクション6行固定）ため`ReportDocumentBuilder`を直接継承し、自前で`Build()`を実装する。
 - マスタ画面のコード入力欄は「SPACEで検索モーダル／Enterでコード照会（名称ラベル表示）」パターンで統一（`windowService.ShowDialog<TDialog, TDialogVM, TEntity>()`＋`*MasterSearchDialog`、`RunBusyAsync`）。得意先マスタの請求得意先・振込先口座1/2に加え、営業担当社員コードも`EmployeeMasterSearchDialog`で選択可（`CustomerMasterViewModel`が`EmployeeService`を注入。仕入先も`SupplierMasterSearchDialog`で同パターン）。
@@ -68,17 +68,17 @@ docs/                          … 設計文書（下記）
 - `docs/database-schema.md` — テーブル設計方針・定義・スキーマ変更とバックアップの運用・暫定運用中の項目（DB関連の詳細はここに書く）
 - `docs/report-spec.md` — 帳票エンジン（印刷・PDF経路）、各帳票のレイアウト要件
 - `docs/decisions.md` — 非自明な意思決定とその理由（不採用案の理由、罠、性能・制約）
-- `TODO.md` — 開発タスク一覧、モデル選択基準、保留項目の扱い方針
+- `TODO.md` — 残タスク
 - `docs/user-manual-jp/`（操作マニュアルHTML）・`docs/release-note/`・`docs/leaflet-jp/` — 利用者向け資料。画面を変えたらマニュアルの該当ページと画像も合わせる
 
 ## Git運用
 
 - ブランチは `main`（本番相当）と `develop`（統合）があり、機能は `feature/…`（`fix/…`・`docs/…`）で作業して `develop` へマージ、区切りで `develop` を `main` へマージしている。`main` への直接コミットは文書の軽微な修正だけ。
-- コミットは1目的1コミット。DDLは`scripts/`の新しい連番SQLと、それを使うコードを同じコミットに含める。適用済みの連番SQLは改変しない。`reset_test_data.sql`・`seed_dev_data.sql`は破壊的なので本番へ流さない。
+- コミットは1目的1コミット。DDLは`scripts/`の新しい連番SQLと、それを使うコードを同じコミットに含める。適用済みの連番SQLは改変しない。`reset_test_data.sql`・`seed_dev_data.sql`・`clear_for_delivery.sql`は破壊的なので本番へ流さない。
 - 改行・文字コードは`.gitattributes`・`.editorconfig`に従う（LF・UTF-8）。
 
 ## 開発用DB環境
 
 - サーバ `172.16.3.171`（SQL Server 2022 Express）、DB名 `bmcs_db`。同一サーバに他システムDBが同居するため **DDLは必ず`bmcs_db`を明示**。
 - 接続文字列は `src/bmcs_app/appsettings.Development.json`（gitignore対象、`.sample`のみコミット）。
-- DBスキーマ変更はEF Coreマイグレーションを使わず、**AIがSQLCMDでライブDBに直接DDLを適用**する運用（`scripts/00N_*.sql`を連番で追加、適用済みファイルは改変しない）。
+- DBスキーマ変更はEF Coreマイグレーションを使わず、**AIがSQLCMDでライブDBに直接DDLを適用**する運用（`scripts/052_*.sql` 以降の連番で追加、適用済みファイルは改変しない）。

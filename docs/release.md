@@ -12,7 +12,7 @@
 | フォント | メイリオ（Meiryo UI。Windows標準） |
 | ネットワーク | DBサーバに到達できること |
 
-台数・本番DBサーバは未定。決定後に追記する。
+端末は6台。本番のDBサーバ・バックアップ運用は未決定。
 
 ---
 
@@ -34,16 +34,16 @@ dotnet publish src/bmcs_app -c Release -r win-x64 --no-self-contained -o <出力
 共有フォルダに publish 出力を置き、各端末へ手動でコピーする。
 
 1. 利用者にアプリを終了してもらう。
-2. 端末の配置先フォルダへコピーする。**`appsettings.Development.json` と `bmcs_config.json` は上書き・削除しない**（コピー対象から除外する）。
+2. 端末の配置先フォルダへコピーする。**`appsettings.Development.json`・`bmcs_config.json`・`bmcs_queries.xml` は上書き・削除しない**（コピー対象から除外する）。
 3. 起動して、メインメニューのフッターの接続先が正しいことを確認する。
 
-DBスキーマの変更を伴うリリースは、先に `scripts/` の新しい連番SQLを適用し（`docs/database-schema.md` 3.2節）、その後にアプリを配る。旧版のアプリが新スキーマで動くかを確認し、動かない場合は全端末の入れ替え完了まで業務を止める。
+DBスキーマの変更を伴うリリースは、先に `scripts/` の未適用の連番SQL（052 以降）を番号順に適用し（`docs/database-schema.md` 3.2節）、その後にアプリを配る。旧版のアプリが新スキーマで動くかを確認し、動かない場合は全端末の入れ替え完了まで業務を止める。
 
 ---
 
 ## 4. 本番の接続
 
-`appsettings.Development.json` の `ConnectionStrings:BmcsDb` を本番DBに向ける（書式は `docs/setup.md` 3章）。本番DBサーバは未定。接続ユーザーは、`bmcs_db` のみに権限を絞った専用ログインを推奨する。
+`appsettings.Development.json` の `ConnectionStrings:BmcsDb` を本番DBに向ける（書式は `docs/setup.md` 3章）。接続ユーザーは、`bmcs_db` のみに権限を絞った専用ログインを推奨する。
 
 ---
 
@@ -60,7 +60,7 @@ DBスキーマの変更を伴うリリースは、先に `scripts/` の新しい
 | `customerLedgerPrinter` | 得意先元帳のプリンタ名 |
 
 - すべて文字列で、省略可。ファイルが無ければ全項目が未設定になる。
-- メインメニューの「プリンタ設定」画面が読み書きする。手で編集しなくてよい。
+- メニュー「システム管理」→「プリンタ設定」画面が読み書きする。手で編集しなくてよい。
 - 実行ファイルのフォルダに書き込めること。再配布でフォルダを入れ替えると消えるため、上書き除外にする（3章）。
 
 ## 6. `bmcs_queries.xml`
