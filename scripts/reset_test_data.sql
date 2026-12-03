@@ -6,7 +6,7 @@
 --
 -- 対象: bmcs_db（172.16.3.171）
 --
--- scripts/ 配下の連番ファイル（DDL）とは異なり、DMLのみのユーティリティスクリプト
+-- スキーマ定義（000_v1.0_schema.sql・連番SQL）とは異なり、DMLのみのユーティリティスクリプト
 -- （seed_dev_data.sql と同様の位置づけ）。何度でも再実行してよい。
 --
 -- 対象テーブル（マスタ・ジャーナル・締め集計。FKの逆順で削除）:
@@ -18,12 +18,11 @@
 --   billings, detail_invoices, detail_invoice_sales_lines, monthly_closings
 --
 -- 対象外（意図的に残す）:
---   company_infos（自社情報。指示により維持）
---   menus（メニュー構成マスタ。開発・本番共通の実データであり、テストデータではない。
---         014_seed_menu_structure.sql が正の投入元）
+--   company_infos（自社情報）
+--   menus（メニュー構成マスタ。開発・本番共通の実データであり、テストデータではない）
 --   tax_rates（税率マスタ。実運用の参照データであり、テストデータではない）
 --   deposit_methods（入金方法マスタ。tax_ratesと同じく実運用の参照データであり、
---                   テストデータではない。018_create_deposit_method_master.sql が正の投入元）
+--                   テストデータではない）
 --
 -- 採番（slip_number_sequences）は行を削除せず current_value のみ 0 にリセットする
 -- （伝票種別ごとに1行を永続保持する運用のため。2.17節）。

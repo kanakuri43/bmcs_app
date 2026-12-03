@@ -6,7 +6,7 @@
 --
 -- 対象: bmcs_db（172.16.3.171）
 --
--- scripts/ 配下の連番ファイル（DDL）とは異なり、このファイルは何度でも
+-- スキーマ定義（000_v1.0_schema.sql・連番SQL）とは異なり、このファイルは何度でも
 -- 再実行してよい。冒頭で本スクリプトが作成したテストデータのみを
 -- FKの逆順で削除してから、再投入する（他の開発者が別途入れたデータは触らない）。
 --
@@ -15,10 +15,8 @@
 --   - 商品の税種別区分3種
 --   - docs/product-spec.md「伝票の状態遷移」の全18状態
 --   - sales/receipts/detail_receiptsの消込・充当キャッシュ列は、SettlementService
---     （TODO.md 7-1）の再計算ルールで再現可能な値になっている（2026-09-14修正）
---
--- 010_unify_tax_unit_tables.sql での統合に追従し、sales / receipts / billings
--- （旧・税単位別8テーブル）は tax_unit 列を持つ単一テーブルへの投入に変更した。
+--     の再計算ルールで再現可能な値になっている
+--   - sales / receipts / billings は tax_unit 列を持つ単一テーブルに投入する
 --
 -- 適用: sqlcmd -S 172.16.3.171 -U sa -d bmcs_db -C -I -i scripts\seed_dev_data.sql
 -- =============================================================================
@@ -26,11 +24,9 @@
 USE bmcs_db;
 GO
 
--- scripts/013_add_billing_confirmed_unique_index.sql が billings にフィルタ付き一意索引を
--- 追加したため、sqlcmd既定の QUOTED_IDENTIFIER OFF のままだと本スクリプトの billings への
--- DML自体が失敗する。フィルタ付き索引を持つテーブルへのDMLは QUOTED_IDENTIFIER ON が必須
--- （sqlcmdは既定でOFF。呼び出し側は -I オプションでも ON にできるが、本スクリプト単体で
--- 再実行できるようここでも明示する。TODO.md 7-1の実装検証で発見）。
+-- billings はフィルタ付き一意索引（UQ_billings_customer_closing_ym_confirmed）を持つため、
+-- sqlcmd既定の QUOTED_IDENTIFIER OFF のままだと billings へのDML自体が失敗する。
+-- 呼び出し側は -I オプションでも ON にできるが、本スクリプト単体で実行できるよう明示する。
 SET QUOTED_IDENTIFIER ON;
 GO
 
@@ -69,9 +65,9 @@ GO
 
 -- 得意先: 税単位3種（Invoice/Slip/Line）を1つずつ網羅
 -- CK_customers_tax_unit_closing_day の相互制約（tax_unit=3 ⇔ closing_day=0）を満たす。
--- CUS004 は親子請求（請求集約）の確認用サンプル。CUS001 を請求集約先（billing_customer_code）
+-- CUS004 は請求集約の確認用サンプル。CUS001 を請求集約先（billing_customer_code）
 -- に指定し、closing_day/tax_unit/rounding_type を CUS001 と一致させている
--- （docs/database-schema.md 1-1節・scripts/020_add_billing_customer_code.sql）。
+-- （docs/database-schema.md 1-1節）。
 INSERT INTO dbo.customers
     (customer_code, customer_name, customer_name_kana, postal_code, address1, contact_person_name,
      sales_employee_code, closing_day, tax_unit, rounding_type, print_representative_flag,
@@ -240,9 +236,8 @@ VALUES
      1, 1, 0.00, NULL, NULL, NULL,
      N'SEED', SYSDATETIME(), N'SEED', SYSDATETIME()),
     -- CUS002・伝票単位: 発行済・請求済・消込完了
-    -- settled_amount は8000.00（2026-09-14修正: TODO.md 7-1決定1により消込の対象額は
-    -- amount（税抜）そのもの。消費税分（800円）は明細行レベルの消込に載せない。
-    -- 旧値8800.00（税込）は再計算方式の消込ルールと不整合だった）。
+    -- settled_amount は8000.00（消込の対象額は amount（税抜）そのもので、
+    -- 消費税分（800円）は明細行レベルの消込に載せないため。税込8800.00ではない）。
     (N'SALSLP002', 1, '2026-07-10', N'CUS002', 2, N'鈴木工業株式会社', 1,
      N'PRD001', N'事務用品セット', 8.000, 1000.0000, 8000.00, 700.0000,
      1, 10.00, 800.00, NULL, '2026-07-10T11:00:00', 1,
@@ -250,16 +245,15 @@ VALUES
      N'SEED', SYSDATETIME(), N'SEED', SYSDATETIME()),
     -- CUS003・内税明細単位（都度得意先）: 未請求（明細請求の対象候補）
     -- unit_price は内税単価（550）を転記する。amount=11000 は 20×550 で既に整合している
-    -- （2026-09-08 修正: 旧値500は外税単価の取り違えで、TODO.md 4-2 の検証に不整合だった）。
+    -- （外税単価500ではない）。
     (N'SALLIN001', 1, '2026-08-12', N'CUS003', 3, N'石山市立石山小学校', 1,
      N'PRD002', N'給食用食材', 20.000, 550.0000, 11000.00, 350.0000,
      2, 8.00, NULL, 815.00, '2026-08-12T09:00:00', 1,
      1, 1, 0.00, NULL, NULL, NULL,
      N'SEED', SYSDATETIME(), N'SEED', SYSDATETIME()),
     -- CUS003・内税明細単位: 請求済（DIV001 と連携）・消込完了
-    -- tax_amount は612.00（2026-09-14修正: CUS003のrounding_type=3=切上。
-    -- 8250×8÷108=611.111…を切上すると612.00になる。旧値611.00はSALLIN004と同種の
-    -- 見落としだった。TODO.md 7-1の実装検証で発見）。
+    -- tax_amount は612.00（CUS003のrounding_type=3=切上。
+    -- 8250×8÷108=611.111…を切上すると612.00になる）。
     (N'SALLIN002', 1, '2026-07-20', N'CUS003', 3, N'石山市立石山小学校', 1,
      N'PRD002', N'給食用食材', 15.000, 550.0000, 8250.00, 350.0000,
      2, 8.00, NULL, 612.00, '2026-07-20T09:00:00', 1,
@@ -271,10 +265,9 @@ VALUES
      2, 8.00, NULL, 204.00, '2026-07-25T09:00:00', 1,
      1, 3, 2750.00, NULL, NULL, NULL,
      N'SEED', SYSDATETIME(), N'SEED', SYSDATETIME()),
-    -- CUS003・内税明細単位: 返品（マイナス数量。M-9暫定）
-    -- tax_amount は -82.00（2026-09-14修正: CUS003のrounding_type=3=切上。符号対称な切上のため
-    -- -1100×8÷108=-81.4815…はMath.Floor(-81.4815)=-82.00になる。旧値-81.00はTaxRoundingの
-    -- 符号対称規則を反映していない不整合値だった。TODO.md 6-3の実装検証で発見）。
+    -- CUS003・内税明細単位: 返品（マイナス数量）
+    -- tax_amount は -82.00（CUS003のrounding_type=3=切上。符号対称な切上のため
+    -- -1100×8÷108=-81.4815…はMath.Floor(-81.4815)=-82.00になる。-81.00ではない）。
     (N'SALLIN004', 1, '2026-08-13', N'CUS003', 3, N'石山市立石山小学校', 2,
      N'PRD002', N'給食用食材', -2.000, 550.0000, -1100.00, 350.0000,
      2, 8.00, NULL, -82.00, NULL, 0,
@@ -284,17 +277,16 @@ GO
 
 -- -----------------------------------------------------------------------------
 -- 6. 締め入金（明細行＝支払手段の内訳。充当は receipt_allocation が別に持つ。
---    docs/design_document.md 17章、2026-09-15改訂。充当状態3種を網羅）
+--    docs/design_document.md 17章。充当状態3種を網羅）
 -- -----------------------------------------------------------------------------
 INSERT INTO dbo.receipts
     (receipt_slip_number, line_number, receipt_date, customer_code, tax_unit, customer_name, deposit_method_code,
      bank_account_code, bill_due_date, amount, allocation_status, created_by, created_at, updated_by, updated_at)
 VALUES
     -- CUS001・請求単位: 充当完了（振込1行）
-    -- amountは4000.00（2026-09-14修正: TODO.md 7-1決定3によりbillingへの充当額はその請求に
-    -- 紐づくsales行へ配分される。全額11000.00を充当するとSALINV002（amount=10000）が消込
-    -- 完了になり、既存のSALINV002の消込状態（一部消込・settled_amount=4000.00）という境界値が
-    -- 再現できなくなる。一部入金に変更し、SALINV002の既存値と整合させた）。
+    -- amountは4000.00（billingへの充当額はその請求に紐づくsales行へ配分される。
+    -- 全額11000.00を充当するとSALINV002（amount=10000）が消込完了になり、SALINV002の
+    -- 消込状態（一部消込・settled_amount=4000.00）という境界値を再現できないため、一部入金にする）。
     (N'RCP_INV001', 1, '2026-07-25', N'CUS001', 1, N'株式会社山田商事', N'TRANSFER',
      N'BNK001', NULL, 4000.00,
      3, N'SEED', SYSDATETIME(), N'SEED', SYSDATETIME()),
@@ -303,7 +295,7 @@ VALUES
      NULL, NULL, 3000.00,
      1, N'SEED', SYSDATETIME(), N'SEED', SYSDATETIME()),
     -- CUS002・伝票単位: 一部充当（振込8,000＋現金2,000の2行で合計10,000。複数の支払手段が
-    -- 混在するケースを網羅する。2026-09-15改訂）
+    -- 混在するケースを網羅する）
     (N'RCP_SLP001', 1, '2026-08-01', N'CUS002', 2, N'鈴木工業株式会社', N'TRANSFER',
      N'BNK001', NULL, 8000.00,
      2, N'SEED', SYSDATETIME(), N'SEED', SYSDATETIME()),
@@ -318,10 +310,10 @@ INSERT INTO dbo.receipt_allocations
 VALUES
     (N'RCP_INV001', 1, N'CUS001', 1, N'BIL_INV001', 4000.00, 0.00,
      N'SEED', SYSDATETIME(), N'SEED', SYSDATETIME()),
-    -- CUS002・伝票単位: 一部充当。allocated_amount=8800.00（2026-09-14修正: 旧値は両方
-    -- 4000.00で、TODO.md 7-1決定1（対象額=amount=税抜8000.00）だと充当完了になり
-    -- 一部充当の境界値が消える。請求額8800.00（税込）を超える過入金にすることで、
-    -- 一部充当（8800.00 < 10000.00）の境界値を維持しつつ、過入金ケースも網羅する）。
+    -- CUS002・伝票単位: 一部充当。allocated_amount=8800.00（対象額=amount=税抜8000.00の
+    -- ため、4000.00ずつだと充当完了になり一部充当の境界値が消える。請求額8800.00（税込）を
+    -- 超える過入金にすることで、一部充当（8800.00 < 10000.00）の境界値を維持しつつ、
+    -- 過入金ケースも網羅する）。
     (N'RCP_SLP001', 1, N'CUS002', 2, N'BIL_SLP001', 8800.00, 0.00,
      N'SEED', SYSDATETIME(), N'SEED', SYSDATETIME());
 GO
@@ -337,12 +329,10 @@ INSERT INTO dbo.detail_invoices
      created_by, created_at, updated_by, updated_at)
 VALUES
     -- 発行済
-    -- sales_amount/tax_amount/total_amount/reduced_rate_*は2026-09-14修正。
     -- DetailInvoiceService.IssueAsyncはConsumptionTaxCalculator.CalculateInternalTaxPerLineの
     -- TaxableAmount（=Amount-Tax。税抜）をsales_amountに入れるため、SALLIN002（amount=8250、
-    -- tax_amount=612。上記修正と連動）から sales_amount=8250-612=7638・tax_amount=612・
-    -- total_amount=7638+612=8250 が正しい。旧値（8250/611/8861）はamount（税込）をそのまま
-    -- sales_amountに入れており、税額を二重に加算した誤り（TODO.md 7-1の実装検証で発見）。
+    -- tax_amount=612）から sales_amount=8250-612=7638・tax_amount=612・
+    -- total_amount=7638+612=8250 になる（amount（税込）をそのまま入れると税額の二重加算になる）。
     (N'DIV001', N'CUS003', N'石山市立石山小学校', N'石山小学校5年1組 佐藤先生', '2026-07-20',
      7638.00, 612.00, 8250.00,
      0.00, 0.00, 7638.00, 612.00, 0.00,
@@ -387,9 +377,8 @@ VALUES
      2750.00, 0.00, 3,
      N'SEED', SYSDATETIME(), N'SEED', SYSDATETIME()),
     -- target_type=DetailInvoice（DIV001を指定）
-    -- receipt_amount/allocated_amountは8250.00（2026-09-14修正: DIV001のtotal_amount修正
-    -- （8861.00→8250.00）に追従。DIV001を全額入金した実績のため常にDIV001.total_amountと
-    -- 一致させる）。
+    -- receipt_amount/allocated_amountは8250.00（DIV001を全額入金した実績のため、
+    -- 常にDIV001.total_amountと一致させる）。
     (N'DRC002', 1, '2026-07-22', N'CUS003', N'石山市立石山小学校', N'TRANSFER',
      N'BNK001', 8250.00, 2,
      NULL, NULL, N'DIV001',
