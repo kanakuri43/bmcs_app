@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using bmcs_app.Application.Billing;
 using bmcs_app.Application.Order;
 using bmcs_app.Application.Receipt;
@@ -35,7 +34,13 @@ public partial class SlipSearchDialogViewModel(
     /// </summary>
     public bool IncludeUnavailableOrders { get; set; }
 
-    public ObservableCollection<SlipSearchItem> Results { get; } = [];
+    /// <summary>絞り込みのたびに丸ごと差し替える（1件ずつ追加すると件数分の変更通知が飛ぶため）。</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<SlipSearchItem> Results { get; set; } = [];
+
+    /// <summary>該当が上限を超えたときの案内。超えていなければ空。</summary>
+    [ObservableProperty]
+    public partial string LimitNotice { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string SearchKeyword { get; set; } = string.Empty;
@@ -83,12 +88,8 @@ public partial class SlipSearchDialogViewModel(
             ? _allItems
             : _allItems.Where(i => keywords.All(k => Matches(i, k)));
 
-        Results.Clear();
-        foreach (var item in filtered)
-        {
-            Results.Add(item);
-        }
-
+        Results = SearchResultLimit.Take(filtered, out var notice);
+        LimitNotice = notice;
         SelectedIndex = Results.Count > 0 ? 0 : -1;
     }
 

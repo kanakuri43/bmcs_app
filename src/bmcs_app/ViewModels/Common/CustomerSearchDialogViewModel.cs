@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using bmcs_app.Application.Master;
 using bmcs_app.Domain.Entities;
 using bmcs_app.Domain.Enums;
@@ -19,7 +18,13 @@ public partial class CustomerSearchDialogViewModel(CustomerService customerServi
 {
     private List<Customer> _allCustomers = [];
 
-    public ObservableCollection<CustomerSearchItem> Results { get; } = [];
+    /// <summary>絞り込みのたびに丸ごと差し替える（1件ずつ追加すると件数分の変更通知が飛ぶため）。</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<CustomerSearchItem> Results { get; set; } = [];
+
+    /// <summary>該当が上限を超えたときの案内。超えていなければ空。</summary>
+    [ObservableProperty]
+    public partial string LimitNotice { get; set; } = string.Empty;
 
     /// <summary>設定すると、この税区分の得意先のみを検索対象にする（未設定なら全件）。</summary>
     public TaxUnit? RequiredTaxUnit { get; set; }
@@ -65,12 +70,8 @@ public partial class CustomerSearchDialogViewModel(CustomerService customerServi
             ? _allCustomers
             : _allCustomers.Where(c => keywords.All(k => Matches(c, k)));
 
-        Results.Clear();
-        foreach (var customer in filtered)
-        {
-            Results.Add(CustomerSearchItem.FromEntity(customer));
-        }
-
+        Results = SearchResultLimit.Take(filtered.Select(customer => CustomerSearchItem.FromEntity(customer)), out var notice);
+        LimitNotice = notice;
         SelectedIndex = Results.Count > 0 ? 0 : -1;
     }
 

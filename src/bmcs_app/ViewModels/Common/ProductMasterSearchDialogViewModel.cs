@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using bmcs_app.Application.Master;
 using bmcs_app.Domain.Entities;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,7 +15,13 @@ public partial class ProductMasterSearchDialogViewModel(ProductService productSe
 {
     private List<Product> _allProducts = [];
 
-    public ObservableCollection<ProductSearchItem> Results { get; } = [];
+    /// <summary>絞り込みのたびに丸ごと差し替える（1件ずつ追加すると件数分の変更通知が飛ぶため）。</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<ProductSearchItem> Results { get; set; } = [];
+
+    /// <summary>該当が上限を超えたときの案内。超えていなければ空。</summary>
+    [ObservableProperty]
+    public partial string LimitNotice { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string SearchKeyword { get; set; } = string.Empty;
@@ -44,12 +49,8 @@ public partial class ProductMasterSearchDialogViewModel(ProductService productSe
             ? _allProducts
             : _allProducts.Where(p => keywords.All(k => Matches(p, k)));
 
-        Results.Clear();
-        foreach (var product in filtered)
-        {
-            Results.Add(ProductSearchItem.FromEntity(product));
-        }
-
+        Results = SearchResultLimit.Take(filtered.Select(product => ProductSearchItem.FromEntity(product)), out var notice);
+        LimitNotice = notice;
         SelectedIndex = Results.Count > 0 ? 0 : -1;
     }
 

@@ -25,9 +25,6 @@ public partial class ProductSearchDialogViewModel(
 {
     public const int MaxBasketSize = 6;
 
-    /// <summary>「マスタから」の表示件数の上限。商品が多いときも打鍵ごとの絞り込みを軽く保つため。</summary>
-    public const int MaxMasterResults = 1000;
-
     private List<Product> _allProducts = [];
     private Dictionary<string, Product> _productsByCode = [];
     private ILookup<string, SelectableSupplierCost> _costsByProduct = Array.Empty<SelectableSupplierCost>().ToLookup(c => c.ProductCode);
@@ -146,16 +143,10 @@ public partial class ProductSearchDialogViewModel(
                 || Contains(r.Cost?.SupplierCode, k)
                 || Contains(r.Cost?.SupplierName, k)));
 
-        // 上限+1件まで取り、超えたかどうかだけ判定する（以降の行は走査しない）。
-        var hits = filtered.Take(MaxMasterResults + 1).ToList();
-        MasterLimitNotice = hits.Count > MaxMasterResults
-            ? $"該当が{MaxMasterResults:N0}件を超えたため、先頭{MaxMasterResults:N0}件を表示しています。絞り込んでください。"
-            : string.Empty;
-
-        MasterResults = hits
-            .Take(MaxMasterResults)
+        MasterResults = SearchResultLimit.Take(filtered, out var notice)
             .Select(r => ProductMasterSearchItem.FromEntity(r.Product, _unitPriceResolver!.Resolve(r.Product), r.Cost))
             .ToList();
+        MasterLimitNotice = notice;
         MasterSelectedIndex = MasterResults.Count > 0 ? 0 : -1;
     }
 

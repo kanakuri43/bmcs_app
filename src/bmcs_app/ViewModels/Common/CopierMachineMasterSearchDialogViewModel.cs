@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using bmcs_app.Application.Master;
 using bmcs_app.Domain.Entities;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,7 +15,13 @@ public partial class CopierMachineMasterSearchDialogViewModel(CopierMachineServi
     private List<CopierMachine> _allMachines = [];
     private Dictionary<string, string> _customerNames = [];
 
-    public ObservableCollection<CopierMachineSearchItem> Results { get; } = [];
+    /// <summary>絞り込みのたびに丸ごと差し替える（1件ずつ追加すると件数分の変更通知が飛ぶため）。</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<CopierMachineSearchItem> Results { get; set; } = [];
+
+    /// <summary>該当が上限を超えたときの案内。超えていなければ空。</summary>
+    [ObservableProperty]
+    public partial string LimitNotice { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string SearchKeyword { get; set; } = string.Empty;
@@ -45,12 +50,8 @@ public partial class CopierMachineMasterSearchDialogViewModel(CopierMachineServi
             ? _allMachines
             : _allMachines.Where(m => keywords.All(k => Matches(m, CustomerNameOf(m), k)));
 
-        Results.Clear();
-        foreach (var machine in filtered)
-        {
-            Results.Add(CopierMachineSearchItem.FromEntity(machine, CustomerNameOf(machine)));
-        }
-
+        Results = SearchResultLimit.Take(filtered.Select(machine => CopierMachineSearchItem.FromEntity(machine, CustomerNameOf(machine))), out var notice);
+        LimitNotice = notice;
         SelectedIndex = Results.Count > 0 ? 0 : -1;
     }
 
