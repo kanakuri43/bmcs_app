@@ -1,6 +1,9 @@
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Threading;
 using bmcs_app.Application;
@@ -95,6 +98,32 @@ public partial class App : System.Windows.Application
         FrameworkElement.LanguageProperty.OverrideMetadata(
             typeof(FrameworkElement),
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage("ja-JP")));
+
+        // TextBox.Text の既定バインディングはフォーカス離脱時にしか ViewModel へ反映されない。
+        // 摘要欄等にカーソルを置いたまま、ファンクションキー（F10 保存等）を押すか、
+        // フォーカスを取らないファンクションキーボタン（FunctionKeyButtonStyle は Focusable=False）を
+        // クリックすると、入力値が反映される前にコマンドが走り、編集が保存されない。
+        // コマンド実行より前に、フォーカス中の TextBox の値を確定させる（全ウィンドウ共通）。
+        // KeyBinding は KeyDown で処理されるので PreviewKeyDown で、ボタンのコマンドは
+        // Click イベントの後に実行されるので Click で確定する。
+        static void CommitFocusedTextBox()
+        {
+            if (Keyboard.FocusedElement is TextBox textBox)
+            {
+                textBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            }
+        }
+
+        EventManager.RegisterClassHandler(typeof(Window), Keyboard.PreviewKeyDownEvent, new KeyEventHandler((_, args) =>
+        {
+            var key = args.Key == Key.System ? args.SystemKey : args.Key; // F10 は Key.System として届く
+            if (key is >= Key.F1 and <= Key.F12)
+            {
+                CommitFocusedTextBox();
+            }
+        }));
+        EventManager.RegisterClassHandler(typeof(ButtonBase), ButtonBase.ClickEvent,
+            new RoutedEventHandler((_, _) => CommitFocusedTextBox()));
 
         try
         {

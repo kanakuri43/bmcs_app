@@ -314,6 +314,12 @@ MahApps.Metro を導入し、共通スタイルは `src/bmcs_app/Styles/`、書�
 - **両ビヘイビアともオプトイン。** `FormattedTextBoxBehavior` と同様、暗黙スタイルによる全画面自動適用は
   行わない。使う画面のルート要素・対象コントロールに明示的に設定する。
   - **例外: `DatePickerInputBehavior` は暗黙 `DatePicker` スタイルで全画面一律適用する**（12章）。
+- **コマンド実行前の入力確定（全画面共通）**: `App.xaml.cs` の `OnStartup` でクラスハンドラを登録し、
+  フォーカス中の `TextBox` の `Text` バインディングを `UpdateSource()` で確定させる。
+  - `Window` の `PreviewKeyDown`: `F1`〜`F12` の押下時。`F10`（保存）等の `KeyBinding` より先に走る。
+  - `ButtonBase` の `Click`: ボタンのクリック時。ボタンのコマンドより先に走る。ファンクションキーボタン
+    （`FunctionKeyButtonStyle`）は `Focusable=False` でクリックしてもフォーカスが移らないため必要。
+  - これにより、入力欄にカーソルを置いたままファンクションキーまたはボタンで保存しても、編集中の値でコマンドが実行される。
 
 判断理由は `docs/decisions.md` の「UI・入力・キーボード操作」節。
 
