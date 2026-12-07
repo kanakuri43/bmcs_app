@@ -40,9 +40,18 @@
 
         <DataGrid Grid.Row="1" ItemsSource="{Binding Rows}" Margin="0,12,0,0"
                   AutoGenerateColumns="False" SelectionMode="Single"
-                  HeadersVisibility="Column" CanUserAddRows="False">
+                  HeadersVisibility="Column" CanUserAddRows="False" IsReadOnly="True">
             <DataGrid.Columns>
-                <DataGridCheckBoxColumn Header="発行" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="Auto" />
+                <!-- DataGridCheckBoxColumn は1回目のクリックで行選択・2回目でチェック切替になり、編集中の
+                     最初のボタンクリックも編集確定に消費される。テンプレートの CheckBox なら1クリックで切り替わる。 -->
+                <DataGridTemplateColumn Header="発行" Width="Auto">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="売上No." Binding="{Binding SalesSlipNumber}" IsReadOnly="True" Width="Auto" />
                 <DataGridTextColumn Header="伝票日付" Binding="{Binding SlipDate, StringFormat={}{0:yyyy/MM/dd}}" IsReadOnly="True" Width="Auto" />
                 <DataGridTextColumn Header="得意先コード" Binding="{Binding CustomerCode}" IsReadOnly="True" Width="Auto" />
