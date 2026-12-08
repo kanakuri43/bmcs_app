@@ -226,35 +226,42 @@ public partial class DetailInvoiceIssueViewModel(
     }
 
     /// <summary>候補行を請求書明細へ追加する。<see cref="bmcs_app.Behaviors.RowActivationBehavior"/>の
-    /// Enter／ダブルクリックと、「選択した行を追加」ボタン（<see cref="SelectedCandidate"/>）の両方から呼ぶ。</summary>
+    /// Enter／ダブルクリック（1行）と、「選択した行を追加」ボタン（一覧の SelectedItems＝複数行）の両方から呼ぶ。</summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private void AddCandidate(object? item)
     {
-        if (item is not DetailInvoiceSalesLineItem line)
+        foreach (var line in ToLines(item))
         {
-            return;
+            Candidates.Remove(line);
+            Lines.Add(line);
         }
 
-        Candidates.Remove(line);
-        Lines.Add(line);
         RaiseTotalsChanged();
         IssueCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>請求書明細から候補へ戻す。Enter／ダブルクリックと「除外」ボタンの両方から呼ぶ。</summary>
+    /// <summary>請求書明細から候補へ戻す。Enter／ダブルクリック（1行）と「除外」ボタン（複数行）の両方から呼ぶ。</summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private void RemoveLine(object? item)
     {
-        if (item is not DetailInvoiceSalesLineItem line)
+        foreach (var line in ToLines(item))
         {
-            return;
+            Lines.Remove(line);
+            Candidates.Add(line);
         }
 
-        Lines.Remove(line);
-        Candidates.Add(line);
         RaiseTotalsChanged();
         IssueCommand.NotifyCanExecuteChanged();
     }
+
+    /// <summary>コマンド引数（1行、または一覧の SelectedItems）を行のリストへ変換する。
+    /// SelectedItems は移動中に変化するため、先にコピーする。</summary>
+    private static List<DetailInvoiceSalesLineItem> ToLines(object? item) => item switch
+    {
+        DetailInvoiceSalesLineItem line => [line],
+        System.Collections.IList items => items.OfType<DetailInvoiceSalesLineItem>().ToList(),
+        _ => [],
+    };
 
     /// <summary>発行（F10）。</summary>
     [RelayCommand(CanExecute = nameof(CanIssue))]

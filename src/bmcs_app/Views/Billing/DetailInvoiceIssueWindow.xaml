@@ -149,7 +149,7 @@
 
                 <TextBlock Grid.Row="0" Text="取込候補（未請求かつ消込完了でない売上明細）" FontWeight="Bold" Margin="0,0,0,4" />
 
-                <ListView Grid.Row="1"
+                <ListView Grid.Row="1" x:Name="CandidateList"
                           ItemsSource="{Binding Candidates}"
                           SelectedItem="{Binding SelectedCandidate}"
                           beh:RowActivationBehavior.Command="{Binding AddCandidateCommand}">
@@ -194,7 +194,7 @@
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4,0,0">
                     <Button Content="選択した行を追加 ▶"
                             Command="{Binding AddCandidateCommand}"
-                            CommandParameter="{Binding SelectedCandidate}"
+                            CommandParameter="{Binding SelectedItems, ElementName=CandidateList}"
                             Padding="8,4" />
                 </StackPanel>
             </Grid>
@@ -212,7 +212,7 @@
 
                 <TextBlock Grid.Row="0" Text="請求書明細" FontWeight="Bold" Margin="0,0,0,4" />
 
-                <ListView Grid.Row="1"
+                <ListView Grid.Row="1" x:Name="LineList"
                           ItemsSource="{Binding Lines}"
                           SelectedItem="{Binding SelectedLine}"
                           beh:RowActivationBehavior.Command="{Binding RemoveLineCommand}">
@@ -256,7 +256,7 @@
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4,0,0">
                     <Button Content="◀ 除外"
                             Command="{Binding RemoveLineCommand}"
-                            CommandParameter="{Binding SelectedLine}"
+                            CommandParameter="{Binding SelectedItems, ElementName=LineList}"
                             Padding="8,4" />
                 </StackPanel>
             </Grid>
