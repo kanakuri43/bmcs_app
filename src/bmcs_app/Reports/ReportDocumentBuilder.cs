@@ -167,9 +167,9 @@ public abstract class ReportDocumentBuilder
 
     // ── 複数の帳票で共通に使うため基底へ置いた処理。DeliveryNoteDocumentBuilder もこれらを使う。
 
-    /// <summary>宛先ブロック（郵便番号・住所・宛名＋敬称）。</summary>
+    /// <summary>宛先ブロック（郵便番号・住所・宛名＋敬称・得意先コード）。</summary>
     protected static FrameworkElement BuildCustomerBlock(
-        string customerName, string? postalCode, string? address1, string? address2,
+        string customerCode, string customerName, string? postalCode, string? address1, string? address2,
         string suffix = "御中", double nameFontSize = 16)
     {
         var panel = new StackPanel();
@@ -190,9 +190,13 @@ public abstract class ReportDocumentBuilder
         }
 
         panel.Children.Add(Tb($"{customerName}　{suffix}", nameFontSize, FontWeights.Bold));
+        panel.Children.Add(CustomerCodeLine(customerCode));
 
         return panel;
     }
+
+    /// <summary>宛名の直下に印字する得意先コードの行。</summary>
+    protected static TextBlock CustomerCodeLine(string customerCode) => Tb(customerCode, 9);
 
     /// <summary>
     /// 発行者情報ボックス（社名・住所・TEL/FAX・登録番号）。<paramref name="printRepresentative"/>が

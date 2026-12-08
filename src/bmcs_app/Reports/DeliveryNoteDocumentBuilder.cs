@@ -200,6 +200,7 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
             leftPanel.Children.Add(Tb(string.Join("　", addressParts), 10));
         }
         leftPanel.Children.Add(Tb($"{data.CustomerName}　御中", 15, FontWeights.Bold));
+        leftPanel.Children.Add(CustomerCodeLine(data.CustomerCode));
         Grid.SetColumn(leftPanel, 0);
         grid.Children.Add(leftPanel);
 

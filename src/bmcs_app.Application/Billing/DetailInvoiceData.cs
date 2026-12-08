@@ -26,6 +26,7 @@ namespace bmcs_app.Application.Billing;
 public sealed record DetailInvoiceData(
     string DetailInvoiceNumber,
     DateOnly IssueDate,
+    string CustomerCode,
     string CustomerName,
     string AddresseeName,
     string? CustomerPostalCode,

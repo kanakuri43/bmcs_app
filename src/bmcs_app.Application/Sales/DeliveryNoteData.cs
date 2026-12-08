@@ -25,6 +25,7 @@ public sealed record DeliveryNoteData(
     string SalesSlipNumber,
     DateOnly SlipDate,
     TaxUnit TaxUnit,
+    string CustomerCode,
     string CustomerName,
     string? CustomerPostalCode,
     string? CustomerAddress1,

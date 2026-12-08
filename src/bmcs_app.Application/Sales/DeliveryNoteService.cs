@@ -63,6 +63,7 @@ public class DeliveryNoteService(
             SalesSlipNumber: header.SalesSlipNumber,
             SlipDate: header.SlipDate,
             TaxUnit: header.TaxUnit,
+            CustomerCode: header.CustomerCode,
             CustomerName: header.CustomerName,
             CustomerPostalCode: customer?.PostalCode,
             CustomerAddress1: customer?.Address1,

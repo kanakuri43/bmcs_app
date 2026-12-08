@@ -111,7 +111,7 @@ public sealed class DetailInvoiceDocumentBuilder(DetailInvoiceData data) : Paged
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
 
-        var leftPanel = BuildCustomerBlock(data.AddresseeName, data.CustomerPostalCode, data.CustomerAddress1, data.CustomerAddress2);
+        var leftPanel = BuildCustomerBlock(data.CustomerCode, data.AddresseeName, data.CustomerPostalCode, data.CustomerAddress1, data.CustomerAddress2);
         Grid.SetColumn(leftPanel, 0);
         grid.Children.Add(leftPanel);
 

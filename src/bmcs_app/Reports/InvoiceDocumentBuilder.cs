@@ -159,7 +159,7 @@ public sealed class InvoiceDocumentBuilder(InvoiceData data) : PagedReportDocume
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
 
-        var leftPanel = BuildCustomerBlock(data.CustomerName, data.CustomerPostalCode, data.CustomerAddress1, data.CustomerAddress2);
+        var leftPanel = BuildCustomerBlock(data.CustomerCode, data.CustomerName, data.CustomerPostalCode, data.CustomerAddress1, data.CustomerAddress2);
         Grid.SetColumn(leftPanel, 0);
         grid.Children.Add(leftPanel);
 

@@ -109,6 +109,7 @@ public class DetailInvoiceService(
         return new DetailInvoiceData(
             DetailInvoiceNumber: header.DetailInvoiceNumber,
             IssueDate: header.IssueDate,
+            CustomerCode: header.CustomerCode,
             CustomerName: header.CustomerName,
             AddresseeName: header.AddresseeName,
             CustomerPostalCode: customer?.PostalCode,
