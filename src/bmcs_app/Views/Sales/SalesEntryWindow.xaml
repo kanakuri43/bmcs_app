@@ -172,9 +172,10 @@
                         <TextBox x:Name="CustomerCodeBox"
                                  Grid.Column="1"
                                  beh:FocusBehavior.FocusKey="CustomerCode"
-                                 IsReadOnly="{Binding IsHeaderLocked}"
+                                 IsReadOnly="{Binding IsCustomerCodeReadOnly}"
                                  Text="{Binding CustomerCode, UpdateSourceTrigger=PropertyChanged}"
-                                 mah:TextBoxHelper.Watermark="コード（SPACEで検索）">
+                                 mah:TextBoxHelper.Watermark="コード（SPACEで検索）"
+                                 ToolTip="既存売上を読み込んだ後は得意先を変更できません">
                             <TextBox.InputBindings>
                                 <KeyBinding Key="Space"  Command="{Binding OpenCustomerSearchCommand}" />
                                 <KeyBinding Key="Return" Command="{Binding LookupCustomerByCodeCommand}" />

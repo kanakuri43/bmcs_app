@@ -162,7 +162,22 @@ public partial class SalesEntryViewModel(
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial bool IsReloadRequired { get; set; }
 
+    /// <summary>
+    /// 訂正モード（既存売上を読み込んだ）かどうか。得意先の変更は <see cref="SalesService.UpdateAsync"/>
+    /// が無視するため、画面側で得意先コードの変更操作自体を封じる（受注入力と同じ。
+    /// 名称・端数処理だけが新しい得意先に置き換わる不整合を防ぐ）。
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenCustomerSearchCommand))]
+    [NotifyPropertyChangedFor(nameof(IsCustomerCodeReadOnly))]
+    public partial bool IsCorrectionMode { get; set; }
+
+    /// <summary>得意先コード欄の <c>IsReadOnly</c> バインディング用。得意先名欄は対象外。</summary>
+    public bool IsCustomerCodeReadOnly => IsHeaderLocked || IsCorrectionMode;
+
     private bool CanEdit => !IsPreviewMode;
+
+    private bool CanChangeCustomer => CanEdit && !IsCorrectionMode;
 
     private bool CanEditEmployee => !IsPreviewMode;
 
@@ -262,7 +277,7 @@ public partial class SalesEntryViewModel(
         }
     });
 
-    [RelayCommand(CanExecute = nameof(CanEdit))]
+    [RelayCommand(CanExecute = nameof(CanChangeCustomer))]
     private Task OpenCustomerSearchAsync() => RunExclusiveAsync(OpenCustomerSearchCoreAsync);
 
     private async Task OpenCustomerSearchCoreAsync()
@@ -274,11 +289,20 @@ public partial class SalesEntryViewModel(
         }
     }
 
+    // 訂正モードでも無効化しない。無効にすると Enter の KeyBinding が何もせず、
+    // EnterKeyNavigationBehavior も欄送りしないためフォーカスが得意先コード欄に留まる。
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private Task LookupCustomerByCodeAsync() => RunExclusiveAsync(LookupCustomerByCodeCoreAsync);
 
     private async Task LookupCustomerByCodeCoreAsync()
     {
+        if (IsCorrectionMode)
+        {
+            // 得意先は変更できないので照会せず、Enter の欄送りだけ行う。
+            RequestFocus("EmployeeCode");
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(CustomerCode))
         {
             return;
@@ -692,6 +716,7 @@ public partial class SalesEntryViewModel(
 
         _customer = null;
         _loadedSalesSlipNumber = null;
+        IsCorrectionMode = false;
         _loadedLineNumbers = [];
         _isAtFirstSlip = false;
         NotifySlipNavigationChanged();
@@ -1169,6 +1194,7 @@ public partial class SalesEntryViewModel(
 
         _customer = customer;
         _loadedSalesSlipNumber = salesSlipNumber;
+        IsCorrectionMode = true;
         _loadedLineNumbers = sourceLines.Select(l => l.LineNumber).ToList();
         _isAtFirstSlip = await salesQueryService.GetPreviousSlipNumberAsync(salesSlipNumber) is null;
         NotifySlipNavigationChanged();

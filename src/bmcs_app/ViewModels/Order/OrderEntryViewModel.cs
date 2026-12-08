@@ -132,7 +132,6 @@ public partial class OrderEntryViewModel(
     /// </summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenCustomerSearchCommand))]
-    [NotifyCanExecuteChangedFor(nameof(LookupCustomerByCodeCommand))]
     [NotifyPropertyChangedFor(nameof(IsCustomerCodeReadOnly))]
     public partial bool IsCorrectionMode { get; set; }
 
@@ -228,11 +227,20 @@ public partial class OrderEntryViewModel(
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanChangeCustomer))]
+    // 訂正モードでも無効化しない。無効にすると Enter の KeyBinding が何もせず、
+    // EnterKeyNavigationBehavior も欄送りしないためフォーカスが得意先コード欄に留まる。
+    [RelayCommand]
     private Task LookupCustomerByCodeAsync() => RunExclusiveAsync(LookupCustomerByCodeCoreAsync);
 
     private async Task LookupCustomerByCodeCoreAsync()
     {
+        if (IsCorrectionMode)
+        {
+            // 得意先は変更できないので照会せず、Enter の欄送りだけ行う。
+            RequestFocus("EmployeeCode");
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(CustomerCode))
         {
             return;
