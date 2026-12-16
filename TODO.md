@@ -29,11 +29,11 @@
 
 | 完了 | タスク | 内容 |
 |---|---|---|
-| [ ] | `docs/decisions.md` | 「締め＝外税／都度＝内税明細単位に限定」の決定（`税区分＝内税明細単位 ⇔ closing_day=0`）を改め、都度・伝票単位を許可する理由と、明細請求書の禁止・伝票まるごとの入金指定・納品書を適格請求書と位置づける理由を書く（「納品書は適格請求書として扱わない」の決定も改める） |
-| [ ] | `docs/database-schema.md` | `tax_unit` の値の定義、CHECK制約（customers／sales／monthly_closings）、税単位とテーブルの対応表、`slip_tax_amount` の説明、`detail_receipts` の `target_type` の制約 |
-| [ ] | `docs/product-spec.md` | 取引先の種類と税区分の組み合わせ、都度得意先の業務フロー（伝票単位の場合は明細請求書なし）、用語「適格請求書」の対象に伝票単位（都度）の納品書を加える |
-| [ ] | `docs/design_document.md` | 得意先マスタ・売上入力・明細請求書発行（対象外にする）・明細入金・元帳・月次締めの各章 |
-| [ ] | `docs/report-spec.md` | 納品書: 伝票単位（都度）は適格請求書と位置づける（文言は印字しない）。締め得意先は従来どおり扱わない |
+| [x] | `docs/decisions.md` | 「締め＝外税／都度＝内税明細単位に限定」の決定（`税区分＝内税明細単位 ⇔ closing_day=0`）を改め、都度・伝票単位を許可する理由と、明細請求書の禁止・伝票まるごとの入金指定・納品書を適格請求書と位置づける理由を書く（「納品書は適格請求書として扱わない」の決定も改める） |
+| [x] | `docs/database-schema.md` | `tax_unit` の値の定義、CHECK制約（customers／sales／monthly_closings）、税単位とテーブルの対応表、`slip_tax_amount` の説明、`detail_receipts` の `target_type` の制約 |
+| [x] | `docs/product-spec.md` | 取引先の種類と税区分の組み合わせ、都度得意先の業務フロー（伝票単位の場合は明細請求書なし）、用語「適格請求書」の対象に伝票単位（都度）の納品書を加える |
+| [x] | `docs/design_document.md` | 得意先マスタ・売上入力・明細請求書発行（対象外にする）・明細入金・元帳・月次締めの各章 |
+| [x] | `docs/report-spec.md` | 納品書: 伝票単位（都度）は適格請求書と位置づける（文言は印字しない）。締め得意先は従来どおり扱わない |
 
 ### 3. 実装（スキーマ変更とコードを同じコミットにする）
 
@@ -46,7 +46,7 @@
 | [ ] | Application: 得意先マスタ | `CustomerService` のバリデーション（都度なら税区分2択、締めなら請求単位／伝票単位） |
 | [ ] | Application: 得意先Excel取込 | `CustomerExcelImportService`: 税区分の範囲（`ParseInt(tax, 1, 3)`）を 1〜4 に広げ、エラーメッセージ（「税区分は 1／2／3」「締日0＝税区分3、…」）を締日と税区分の新しい組み合わせに合わせる。組み合わせ判定は `CustomerService.IsValidTaxUnitClosingDayCombo` を共用しているので、そちらの修正で追従する |
 | [ ] | Application: 明細請求書発行の禁止 | `DetailInvoiceService`: 伝票単位（都度）の売上を発行候補から外し、発行要求も拒否する |
-| [ ] | Application: 明細入金・消込 | `DetailReceiptEntryService`: 伝票単位（都度）では明細請求書の指定を拒否し、売上伝票は伝票の全行がそろい、充当額が伝票の税込合計と一致することを検証する（一部入金を拒否）。`SettlementService.RecalculateDetailAsync`: 行の税抜金額に行番号順で配り、伝票税額は最終行の請求額に含める |
+| [ ] | Application: 明細入金・消込 | `DetailReceiptEntryService`: 伝票単位（都度）では明細請求書の指定を拒否し、売上伝票は伝票の全行がそろい、充当額が伝票の税込合計と一致することを検証する（一部入金を拒否）。訂正（`UpdateAsync`）での行の削除も売上伝票まるごとに限る（`design_document.md` 19-3）。候補は全行が未消込の伝票に限る。`SettlementService.RecalculateDetailAsync`: 行の税抜金額に行番号順で配り、伝票税額は最終行の請求額に含める |
 | [ ] | Application: 納品書・元帳 | `DeliveryNoteService`／`DeliveryNoteData`・`CustomerLedgerQueryService` |
 | [ ] | UI: 得意先マスタ | 都度を選んだときの税区分2択（新規登録時のみ入力可） |
 | [ ] | UI: 得意先Excel取込 | `CustomerExcelImportViewModel` の案内文に変更が要るか確認する |
@@ -71,5 +71,6 @@
 | 完了 | タスク | 内容 |
 |---|---|---|
 | [ ] | 操作マニュアル | `docs/user-manual-jp`（得意先マスタ・明細請求書発行・明細入金・FAQ）を更新する |
-| [ ] | 得意先マスタ登録テンプレート | `docs/得意先マスタ登録テンプレート.xlsx` の税区分の説明（【税区分】・【締日と税区分の組み合わせ（重要）】・締日0の説明「税区分は必ず 3」）に税区分 4「伝票単位（都度）」を追記する。Excel取込は隠し機能のため、操作マニュアルには載せない |
+| [ ] | 得意先マスタ登録テンプレート | `docs/得意先マスタ登録テンプレート.xlsx` の税区分の説明（【税区分】・【締日と税区分の組み合わせ（重要）】・締日0の説明「税区分は必ず 3」）に税区分 4「伝票単位（都度）」を追記する。「得意先入力」シートの入力規則（税区分のドロップダウン、締日と税区分の組み合わせ）と「チェック結果」列（S列）の判定式も 4 を許すように直す。Excel取込は隠し機能のため、操作マニュアルには載せない |
 | [ ] | 本番への適用 | 連番SQLを本番へ適用する（**ユーザーの確認を得てから**、`docs/database-schema.md` 3.2節） |
+| [ ] | チュートリアル更新 |  |

@@ -74,14 +74,14 @@
 
 ### 2-1. 納品書
 
-- **適格請求書としては扱わない**。「本書は適格請求書です」等の文言は印字しない。
+- **伝票単位（都度）（`tax_unit=4`）の納品書は適格請求書と位置づけ、それ以外の税単位の納品書は適格請求書としては扱わない**。いずれも「本書は適格請求書です」等の文言は印字しない。伝票単位（都度）は明細請求書を使わないため、納品書が取引ごとの適格請求書になる。記載事項は伝票単位のフッター（下記）で満たしており、伝票単位（都度）専用のレイアウトは持たない。
   - 登録番号・自社名・軽減税率「※」注記は税単位に関わらず印字する。税率別内訳は請求単位以外で印字する（請求単位は下記のとおり印字しない）。
   - 自社情報（`CompanyInfo`）が未登録の場合は`DeliveryNoteException`で印刷を中止する。
 - **税単位別のフッター**:
   - 請求単位（`TaxUnit.Invoice`）: 伝票時点で税額を一切持たない（CHECK制約で
     `slip_tax_amount`/`tax_amount`両方NULL強制）ため、**税率別内訳・消費税額は一切印字せず、
     税抜合計のみ**＋「※消費税は月次請求書にてご確認ください」を表示する。
-  - 伝票単位（`TaxUnit.Slip`）: 税率別内訳（`ConsumptionTaxCalculator.CalculateExternalTaxBuckets`）
+  - 伝票単位（`TaxUnit.Slip`）・伝票単位（都度）（`tax_unit=4`）: 税率別内訳（`ConsumptionTaxCalculator.CalculateExternalTaxBuckets`）
     ＋税抜合計／消費税合計／税込合計。消費税合計は**保存済み`SlipTaxAmount`**を使う
     （SUMしない。全行同値）。再計算した内訳合計が保存値と一致しない場合はログに警告する。
   - 内税明細単位（`TaxUnit.Line`）: `Amount`は税込のため、単価・金額の列ヘッダを
@@ -134,7 +134,7 @@
 
 ### 2-2. 請求書・明細請求書
 
-締め得意先向け「請求書」（`InvoiceDocumentBuilder`／`InvoiceService`）と都度得意先向け
+締め得意先向け「請求書」（`InvoiceDocumentBuilder`／`InvoiceService`）と都度得意先（内税明細単位）向け
 「明細請求書」（`DetailInvoiceDocumentBuilder`／`DetailInvoiceService.GetPrintDataAsync`）がある。
 適格請求書の記載事項（発行者の名称・登録番号／取引年月日／取引内容と軽減税率の付記／
 税率ごとに区分した対価の額と適用税率／税率ごとの消費税額／交付を受ける者の名称）をすべて満たす。
