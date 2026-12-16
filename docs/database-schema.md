@@ -574,7 +574,7 @@ DBスキーマは、各画面仕様書が実際に前提としている業務要
 | `tax_unit` | `tinyint` | × | `1`／`2`。`customers`・`billings`への複合FKに必要 |
 | `billing_number` | `varchar(20)` | ○ | 充当先の請求データ。**`NULL`＝前受・過入金（充当先未定）** |
 | `allocated_amount` | `decimal(15,2)` | × | この行の充当額。**入力データ**（再計算の対象外） |
-| `fee_adjustment_amount` | `decimal(15,2)` | × | 振込手数料差額の調整額。**入力データ**。売上明細行への消込済金額には`allocated_amount + fee_adjustment_amount`として反映するが、充当ステータスの判定には含めない |
+| `fee_adjustment_amount` | `decimal(15,2)` | × | 振込手数料差額の調整額。**入力データ**。売上明細行への消込済金額には`allocated_amount + fee_adjustment_amount`として反映するが、充当ステータスの判定には含めない。入力する画面は無く常に`0`（振込手数料は入金方法「振込手数料」の明細行で登録する） |
 
 締め得意先は請求単位で古い順に自動消込するため、1回の入金が複数の請求にまたがる場合は複数行になる。`billing_number` へ充当された額は、`SettlementService` がその billing に紐づく売上明細行へ伝票日付→伝票番号→行番号の古い順に配分する（`docs/design_document.md` 16章）。
 
@@ -601,7 +601,7 @@ DBスキーマは、各画面仕様書が実際に前提としている業務要
 | `target_sales_line_number` | `smallint` | ○ | 同上 |
 | `target_detail_invoice_number` | `varchar(20)` | ○ | `target_type=2` のとき使用 |
 | `allocated_amount` | `decimal(15,2)` | × | この行の充当額。**入力データ**（再計算の対象外） |
-| `fee_adjustment_amount` | `decimal(15,2)` | × | **入力データ**。締め入金と同じ扱い（消込済金額には含めるが充当状態の判定には含めない） |
+| `fee_adjustment_amount` | `decimal(15,2)` | × | **入力データ**。締め入金と同じ扱い（消込済金額には含めるが充当状態の判定には含めない。常に`0`） |
 | `allocation_status` | `tinyint` | × | 締め入金と同じ区分。**キャッシュ列**（`SettlementService`が導出） |
 | `slip_remarks` | `nvarchar(200)` | ○ | 伝票摘要（**伝票単位の値**。同一伝票の全行に複写。1章参照） |
 | `line_remarks` | `nvarchar(100)` | ○ | 行摘要 |
