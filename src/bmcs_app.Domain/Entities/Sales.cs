@@ -4,8 +4,7 @@ namespace bmcs_app.Domain.Entities;
 
 /// <summary>
 /// 売上（sales）。主キーは (SalesSlipNumber, LineNumber)。
-/// 旧 SalesTaxUnitInvoice / SalesTaxUnitSlip / SalesTaxUnitLine の3テーブルを
-/// TaxUnit 列を持つ単一テーブルに統合したもの（010_unify_tax_unit_tables.sql）。
+/// 税単位3種（請求単位・伝票単位・内税明細単位）を TaxUnit 列で区別して1テーブルに持つ。
 /// 税単位固有の税額カラムは NULL 許容とし、TaxUnit との対応は DB の CHECK 制約
 /// （CK_sales_tax_amount_by_tax_unit）で強制する。
 /// </summary>

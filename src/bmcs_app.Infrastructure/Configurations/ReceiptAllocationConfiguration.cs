@@ -5,8 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace bmcs_app.Infrastructure.Configurations;
 
 /// <summary>
-/// 締め入金の請求への充当（receipt_allocation）。<see cref="Receipt"/>から分離した内部データ
-/// （016_split_receipt_allocation.sql）。
+/// 締め入金の請求への充当（receipt_allocation）。<see cref="Receipt"/>とは別テーブルに持つ内部データ。
 /// </summary>
 public class ReceiptAllocationConfiguration : IEntityTypeConfiguration<ReceiptAllocation>
 {

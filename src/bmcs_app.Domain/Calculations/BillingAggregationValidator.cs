@@ -10,7 +10,7 @@ namespace bmcs_app.Domain.Calculations;
 /// （<paramref name="billingCustomer"/>、DBから未取得または存在しない場合は <c>null</c>）
 /// と突き合わせて判定する。
 /// DB側（<c>FK_customers_billing_customer</c>／<c>CK_customers_billing_customer_tax_unit</c>、
-/// <c>scripts/020_add_billing_customer_code.sql</c>）が最後の防波堤として同じ制約を強制するが、
+/// <c>scripts/000_v1.0_schema.sql</c>）が最後の防波堤として同じ制約を強制するが、
 /// アプリ層でも判定することでユーザーに分かりやすい理由を返す（<see cref="SalesEditLockEvaluator"/>
 /// と同じ「DBアクセスを持たない純粋関数」の方針）。
 /// </summary>

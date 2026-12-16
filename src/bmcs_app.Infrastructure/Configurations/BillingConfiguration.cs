@@ -5,8 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace bmcs_app.Infrastructure.Configurations;
 
 /// <summary>
-/// 請求データ（billing）。旧 BillingTaxUnitInvoice / BillingTaxUnitSlip の統合版
-/// （010_unify_tax_unit_tables.sql）。
+/// 請求データ（billing）。請求単位・伝票単位を TaxUnit 列で区別して1テーブルに持つ。
 /// </summary>
 public class BillingConfiguration : IEntityTypeConfiguration<Billing>
 {

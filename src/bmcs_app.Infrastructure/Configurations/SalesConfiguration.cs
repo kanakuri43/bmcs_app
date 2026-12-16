@@ -5,8 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace bmcs_app.Infrastructure.Configurations;
 
 /// <summary>
-/// 売上（sales）。旧 SalesTaxUnitInvoice / SalesTaxUnitSlip / SalesTaxUnitLine の
-/// 統合版（010_unify_tax_unit_tables.sql）。税単位固有の税額カラム（SlipTaxAmount /
+/// 売上（sales）。税単位3種を TaxUnit 列で区別して1テーブルに持つ。税単位固有の税額カラム（SlipTaxAmount /
 /// TaxAmount）と BillingNumber の対応は DB の CHECK 制約側で強制する
 /// （CK_sales_tax_amount_by_tax_unit / CK_sales_billing_number_by_tax_unit）。
 /// </summary>

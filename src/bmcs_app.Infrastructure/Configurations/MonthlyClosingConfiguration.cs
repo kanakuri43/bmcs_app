@@ -5,8 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace bmcs_app.Infrastructure.Configurations;
 
 /// <summary>
-/// 月次締め（monthly_closing）。得意先×月末日で1レコード（billing 類似レイアウト。
-/// 012_redesign_monthly_closing.sql で全社単位1レコード/月から再設計）。
+/// 月次締め（monthly_closing）。得意先×月末日で1レコード（billing 類似レイアウト）。
 /// </summary>
 public class MonthlyClosingConfiguration : IEntityTypeConfiguration<MonthlyClosing>
 {

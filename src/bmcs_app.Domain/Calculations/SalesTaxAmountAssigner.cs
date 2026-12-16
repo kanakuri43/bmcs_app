@@ -12,7 +12,7 @@ namespace bmcs_app.Domain.Calculations;
 /// 本クラスはそれとは責務が異なる——「<c>sales</c> のどの列に値を入れるか」という
 /// 永続化側の対応表であり、DB の CHECK 制約
 /// （<c>CK_sales_tax_amount_by_tax_unit</c> / <c>CK_sales_billing_number_by_tax_unit</c>、
-/// <c>scripts/010_unify_tax_unit_tables.sql</c>）を満たすことだけを目的とする。
+/// <c>scripts/000_v1.0_schema.sql</c>）を満たすことだけを目的とする。
 ///
 /// 同じ分岐は受注からの売上確定・返品値引・複写入力・訂正でも
 /// 再登場するため、`sales` への書き込み口である <c>SalesService</c> から必ずこのクラスを

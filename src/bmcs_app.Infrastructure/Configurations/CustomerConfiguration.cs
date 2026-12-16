@@ -39,7 +39,7 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         // 既に強制済みのため、EF Core 側では再定義しない（マイグレーションを使わない方針）。
 
         // Sales / Receipt / Billing から複合FK (customer_code, tax_unit) で参照される
-        // ための代替キー（UQ_customers_code_tax_unit、010_unify_tax_unit_tables.sql）。
+        // ための代替キー（UQ_customers_code_tax_unit）。
         // 「伝票の税単位は得意先マスタの税区分と必ず一致する」をDBに強制させるため。
         builder.HasAlternateKey(e => new { e.CustomerCode, e.TaxUnit });
 
@@ -61,8 +61,7 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
             .HasForeignKey(e => e.BankAccountCode2)
             .OnDelete(DeleteBehavior.NoAction);
 
-        // 請求集約先の自己参照複合FK（FK_customers_billing_customer、
-        // scripts/020_add_billing_customer_code.sql）は billing_parent_root_flag
+        // 請求集約先の自己参照複合FK（FK_customers_billing_customer）は billing_parent_root_flag
         // という定数の計算列を含むため EF Core では表現できない。DB側のみで強制する。
         // 帰結として、請求集約先と請求集約元を同一 SaveChanges で同時に新規作成する
         // ことはできない（得意先マスタ画面は1件ずつ保存するため実害はない）。

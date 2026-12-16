@@ -7,8 +7,7 @@ namespace bmcs_app.Domain.Entities;
 /// （入金方法＋金額）を表す（docs/design_document.md 17章）。
 /// 請求への充当は<see cref="ReceiptAllocation"/>が別途担い、このテーブルには持たない
 /// （利用者にとって充当先は重要でなく、内部データとして自動計算されれば足りるため）。
-/// 旧 ReceiptTaxUnitInvoice / ReceiptTaxUnitSlip の2テーブルを TaxUnit 列を持つ単一テーブルに
-/// 統合したもの（010_unify_tax_unit_tables.sql）。内税明細単位（都度得意先）の入金は
+/// 請求単位・伝票単位の両方を TaxUnit 列で区別して1テーブルに持つ。内税明細単位（都度得意先）の入金は
 /// 構造が異なるため <see cref="DetailReceipt"/> が担い、このテーブルには含めない。
 /// </summary>
 public class Receipt : AuditableEntity
