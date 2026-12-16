@@ -10,8 +10,8 @@ namespace bmcs_app.ViewModels.Common;
 /// 得意先検索モーダル。得意先名・カナ・住所・担当者名を検索対象にする
 /// （docs/database-schema.md 2.1 が検索対象と明記する列＋タスク要件の担当者名・住所）。
 /// 検索はマスタ全件をロードしたうえでのメモリ絞り込み（得意先マスタ画面と同じ全件ロード方針に揃える）。
-/// <see cref="RequiredTaxUnit"/> を呼び出し元（<c>windowService.ShowDialog</c>の<c>configure</c>）で
-/// 設定すると、その税区分の得意先のみに絞り込む（明細請求書発行・明細入金は内税明細単位専用のため）。
+/// <see cref="AllowedTaxUnits"/> を呼び出し元（<c>windowService.ShowDialog</c>の<c>configure</c>）で
+/// 設定すると、その税区分の得意先のみに絞り込む（明細請求書発行は内税明細単位、明細入金は都度得意先専用のため）。
 /// </summary>
 public partial class CustomerSearchDialogViewModel(CustomerService customerService)
     : DialogViewModelBase<Customer>
@@ -26,8 +26,8 @@ public partial class CustomerSearchDialogViewModel(CustomerService customerServi
     [ObservableProperty]
     public partial string LimitNotice { get; set; } = string.Empty;
 
-    /// <summary>設定すると、この税区分の得意先のみを検索対象にする（未設定なら全件）。</summary>
-    public TaxUnit? RequiredTaxUnit { get; set; }
+    /// <summary>設定すると、これらの税区分の得意先のみを検索対象にする（未設定なら全件）。</summary>
+    public IReadOnlyCollection<TaxUnit>? AllowedTaxUnits { get; set; }
 
     /// <summary>true を設定すると、請求集約先（自分自身に請求得意先コードを設定している得意先）のみに
     /// 絞り込む。得意先マスタ画面の「請求得意先コード」欄からの呼び出しで使う。</summary>
@@ -43,9 +43,9 @@ public partial class CustomerSearchDialogViewModel(CustomerService customerServi
     private Task LoadAsync() => RunBusyAsync(async () =>
     {
         var customers = await customerService.GetCustomersAsync();
-        if (RequiredTaxUnit is not null)
+        if (AllowedTaxUnits is not null)
         {
-            customers = customers.Where(c => c.TaxUnit == RequiredTaxUnit).ToList();
+            customers = customers.Where(c => AllowedTaxUnits.Contains(c.TaxUnit)).ToList();
         }
 
         if (BillingRootOnly)

@@ -916,6 +916,177 @@ public class DetailReceiptEntryServiceTests(DevDatabaseFixture fixture) : IClass
         }
     }
 
+    // ── 伝票単位（都度）（tax_unit=4）: 明細請求書を使わず、売上伝票まるごとで入金する ──
+
+    [Fact]
+    public async Task 伝票単位都度は伝票まるごとの入金で最終行に伝票税額が載り全行が消込完了になる()
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var (dbContext, service, _) = Resolve(scope);
+        var ledger = scope.ServiceProvider.GetRequiredService<bmcs_app.Application.Ledger.CustomerLedgerQueryService>();
+        var customerCode = "__TSTDRC41";
+        var slip = "__TSTDRC_SAL41";
+        try
+        {
+            await InsertCustomerAsync(dbContext, customerCode, TaxUnit.SlipPerTransaction);
+            // 標準1,000（税100）＋軽減500（税40）→ 伝票税額140、税込合計1,640。
+            AddSlipPerTransactionSlip(dbContext, customerCode, slip, new DateOnly(2026, 8, 1),
+                (1000m, TaxCategory.Standard, 10m), (500m, TaxCategory.Reduced, 8m));
+            await dbContext.SaveChangesAsync();
+
+            var candidates = await service.GetSalesLineCandidatesAsync(customerCode);
+            Assert.Equal([1000m, 640m], candidates.OrderBy(c => c.LineNumber).Select(c => c.RemainingAmount));
+            Assert.Equal(1640m, await ledger.GetBalanceAsOfAsync(customerCode, new DateOnly(2026, 8, 24)));
+
+            var detailReceiptNumber = await service.SaveNewAsync(
+                customerCode, new DateOnly(2026, 8, 25), slipRemarks: null,
+                lines: [CashLineToSales(slip, 1), CashLineToSales(slip, 2)]);
+
+            var lines = await ReloadAsync(dbContext, detailReceiptNumber);
+            Assert.Equal([1000m, 640m], lines.Select(l => l.AllocatedAmount));
+            Assert.All(lines, l => Assert.Equal(1640m, l.ReceiptAmount));
+            Assert.All(lines, l => Assert.Equal(AllocationStatus.FullyAllocated, l.AllocationStatus));
+
+            var salesLines = await dbContext.Sales.AsNoTracking()
+                .Where(s => s.SalesSlipNumber == slip).OrderBy(s => s.LineNumber).ToListAsync();
+            Assert.All(salesLines, s => Assert.Equal(SettlementStatus.FullySettled, s.SettlementStatus));
+            Assert.Equal([1000m, 640m], salesLines.Select(s => s.SettledAmount));
+
+            Assert.Empty(await service.GetSalesLineCandidatesAsync(customerCode));
+            Assert.Equal(0m, await ledger.GetBalanceAsOfAsync(customerCode, new DateOnly(2026, 8, 25)));
+        }
+        finally
+        {
+            await CleanupAsync(dbContext, [customerCode], [slip]);
+        }
+    }
+
+    [Fact]
+    public async Task 伝票単位都度で売上伝票の一部の行だけを指定すると拒否する()
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var (dbContext, service, _) = Resolve(scope);
+        var customerCode = "__TSTDRC42";
+        var slip = "__TSTDRC_SAL42";
+        try
+        {
+            await InsertCustomerAsync(dbContext, customerCode, TaxUnit.SlipPerTransaction);
+            AddSlipPerTransactionSlip(dbContext, customerCode, slip, new DateOnly(2026, 8, 1),
+                (1000m, TaxCategory.Standard, 10m), (500m, TaxCategory.Standard, 10m));
+            await dbContext.SaveChangesAsync();
+
+            var ex = await Assert.ThrowsAsync<DetailReceiptEntryException>(() => service.SaveNewAsync(
+                customerCode, new DateOnly(2026, 8, 25), slipRemarks: null,
+                lines: [CashLineToSales(slip, 1)]));
+            Assert.Contains("すべての行", ex.Message);
+            Assert.False(await dbContext.DetailReceipts.AnyAsync(r => r.CustomerCode == customerCode));
+        }
+        finally
+        {
+            await CleanupAsync(dbContext, [customerCode], [slip]);
+        }
+    }
+
+    [Fact]
+    public async Task 伝票単位都度で明細請求書を指定すると拒否し明細請求書の発行も拒否する()
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var (dbContext, service, detailInvoiceService) = Resolve(scope);
+        var customerCode = "__TSTDRC43";
+        var slip = "__TSTDRC_SAL43";
+        try
+        {
+            await InsertCustomerAsync(dbContext, customerCode, TaxUnit.SlipPerTransaction);
+            AddSlipPerTransactionSlip(dbContext, customerCode, slip, new DateOnly(2026, 8, 1),
+                (1000m, TaxCategory.Standard, 10m));
+            await dbContext.SaveChangesAsync();
+
+            await Assert.ThrowsAsync<DetailInvoiceException>(() => detailInvoiceService.IssueAsync(
+                customerCode, "宛名", new DateOnly(2026, 8, 5), [(slip, (short)1)]));
+            Assert.Empty(await detailInvoiceService.GetCandidatesAsync(customerCode));
+
+            var ex = await Assert.ThrowsAsync<DetailReceiptEntryException>(() => service.SaveNewAsync(
+                customerCode, new DateOnly(2026, 8, 25), slipRemarks: null,
+                lines: [CashLineToInvoice("__TSTDUMMY")]));
+            Assert.Contains("明細請求書", ex.Message);
+        }
+        finally
+        {
+            await CleanupAsync(dbContext, [customerCode], [slip]);
+        }
+    }
+
+    [Fact]
+    public async Task 伝票単位都度の訂正は売上伝票の一部の行だけの削除を拒否し伝票まるごとの削除は許す()
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var (dbContext, service, _) = Resolve(scope);
+        var customerCode = "__TSTDRC44";
+        var slipA = "__TSTDRC_SAL44A";
+        var slipB = "__TSTDRC_SAL44B";
+        try
+        {
+            await InsertCustomerAsync(dbContext, customerCode, TaxUnit.SlipPerTransaction);
+            AddSlipPerTransactionSlip(dbContext, customerCode, slipA, new DateOnly(2026, 8, 1),
+                (1000m, TaxCategory.Standard, 10m), (500m, TaxCategory.Standard, 10m));
+            AddSlipPerTransactionSlip(dbContext, customerCode, slipB, new DateOnly(2026, 8, 2),
+                (2000m, TaxCategory.Standard, 10m));
+            await dbContext.SaveChangesAsync();
+
+            var detailReceiptNumber = await service.SaveNewAsync(
+                customerCode, new DateOnly(2026, 8, 25), slipRemarks: null,
+                lines: [CashLineToSales(slipA, 1), CashLineToSales(slipA, 2), CashLineToSales(slipB, 1)]);
+            var loaded = await ReloadAsync(dbContext, detailReceiptNumber);
+            var loadedLineNumbers = loaded.Select(l => l.LineNumber).ToList();
+            var lineOf = loaded.ToDictionary(l => (l.TargetSalesSlipNumber!, l.TargetSalesLineNumber!.Value), l => l.LineNumber);
+
+            // 伝票Aの2行目だけ削除 → 拒否
+            var ex = await Assert.ThrowsAsync<DetailReceiptEntryException>(() => service.UpdateAsync(
+                detailReceiptNumber, new DateOnly(2026, 8, 25), null,
+                [
+                    new DetailReceiptLineCorrection(lineOf[(slipA, 1)], CashMethod, null, null),
+                    new DetailReceiptLineCorrection(lineOf[(slipB, 1)], CashMethod, null, null),
+                ],
+                loadedLineNumbers));
+            Assert.Contains("一部の行だけ", ex.Message);
+
+            // 伝票Aをまるごと削除 → 許可。伝票Aは未消込に戻り、伝票Bだけ消込完了のまま
+            dbContext.ChangeTracker.Clear();
+            await service.UpdateAsync(
+                detailReceiptNumber, new DateOnly(2026, 8, 25), null,
+                [new DetailReceiptLineCorrection(lineOf[(slipB, 1)], CashMethod, null, null)],
+                loadedLineNumbers);
+
+            var active = (await ReloadAsync(dbContext, detailReceiptNumber)).Where(l => !l.IsDeleted).ToList();
+            var activeLine = Assert.Single(active);
+            Assert.Equal(2200m, activeLine.ReceiptAmount);
+
+            var salesLines = await dbContext.Sales.AsNoTracking()
+                .Where(s => s.SalesSlipNumber == slipA || s.SalesSlipNumber == slipB).ToListAsync();
+            Assert.All(salesLines.Where(s => s.SalesSlipNumber == slipA), s => Assert.Equal(SettlementStatus.Unsettled, s.SettlementStatus));
+            Assert.Equal(SettlementStatus.FullySettled, salesLines.Single(s => s.SalesSlipNumber == slipB).SettlementStatus);
+        }
+        finally
+        {
+            await CleanupAsync(dbContext, [customerCode], [slipA, slipB]);
+        }
+    }
+
+    /// <summary>伝票単位（都度）の売上伝票を追加する（伝票税額は <see cref="SalesTaxAmountAssigner"/> で確定）。</summary>
+    private static void AddSlipPerTransactionSlip(
+        BmcsDbContext dbContext, string customerCode, string slipNumber, DateOnly slipDate,
+        params (decimal Amount, TaxCategory TaxCategory, decimal TaxRate)[] lines)
+    {
+        var entities = lines.Select((l, i) =>
+        {
+            var line = NewSalesLine(customerCode, slipNumber, (short)(i + 1), slipDate, 1m, l.Amount, l.TaxCategory, l.TaxRate, RoundingType.Floor);
+            line.TaxUnit = TaxUnit.SlipPerTransaction;
+            return line;
+        }).ToList();
+        SalesTaxAmountAssigner.Assign(entities, RoundingType.Floor);
+        dbContext.Sales.AddRange(entities);
+    }
+
     private static DetailReceiptLineInput CashLineToSales(string salesSlipNumber, short lineNumber) =>
         new(DetailReceiptTargetType.SalesLine, salesSlipNumber, lineNumber, null, CashMethod, null, null);
 
@@ -937,7 +1108,7 @@ public class DetailReceiptEntryServiceTests(DevDatabaseFixture fixture) : IClass
             CustomerCode = customerCode,
             CustomerName = "テスト用都度得意先",
             SalesEmployeeCode = "EMP001",
-            ClosingDay = taxUnit == TaxUnit.Line ? (byte)0 : (byte)15,
+            ClosingDay = taxUnit.IsPerTransaction() ? (byte)0 : (byte)15,
             TaxUnit = taxUnit,
             RoundingType = RoundingType.Floor,
             BillingCustomerCode = customerCode,

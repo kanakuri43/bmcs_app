@@ -51,7 +51,7 @@ public static class CustomerLedgerBuilder
 
         AddSalesEntries(entries, input, customer, depositMethodNameByCode);
 
-        if (customer.TaxUnit == TaxUnit.Slip)
+        if (customer.TaxUnit.HasSlipTax())
         {
             AddSlipTaxEntries(entries, input.SalesLines);
         }
@@ -113,7 +113,7 @@ public static class CustomerLedgerBuilder
     /// この得意先自身の売上行のみを組み立てて返す（消費税行・入金行・前月繰越行・残高累積は行わない）。
     /// 請求集約元は必ず締め得意先（<see cref="TaxUnit.Invoice"/>／<see cref="TaxUnit.Slip"/>。
     /// 業務ルール・DB CHECK制約）なので、<see cref="AddSalesEntries"/> 内の
-    /// <see cref="TaxUnit.Line"/> 用の消込証跡ペアリングには到達しない。
+    /// 都度得意先用の消込証跡ペアリングには到達しない。
     /// </summary>
     private static CustomerLedgerResult BuildTransactionHistoryOnly(CustomerLedgerInput input)
     {
@@ -141,7 +141,7 @@ public static class CustomerLedgerBuilder
     /// 同じ「未請求の全行を1グループとして税率ごとに1回丸める」方式
     /// （<see cref="ConsumptionTaxCalculator.CalculateExternalTaxBuckets"/>）を使うため、
     /// 締めた瞬間の <c>billing.tax_amount</c> と一致する。<see cref="TaxUnit.Slip"/>／
-    /// <see cref="TaxUnit.Line"/> は常に 0。
+    /// <see cref="TaxUnit.Line"/>／<see cref="TaxUnit.SlipPerTransaction"/> は常に 0。
     /// </summary>
     public static decimal ProvisionalTaxAsOf(Customer customer, IReadOnlyList<Sales> salesLines, DateOnly asOf)
         => ProvisionalTaxBucketsAsOf(customer, salesLines, asOf).Sum(b => b.TaxAmount);
@@ -169,7 +169,7 @@ public static class CustomerLedgerBuilder
         List<SortableEntry> entries, CustomerLedgerInput input, Customer customer,
         IReadOnlyDictionary<string, string> depositMethodNameByCode)
     {
-        var traceBySalesLine = customer.TaxUnit == TaxUnit.Line
+        var traceBySalesLine = customer.TaxUnit.IsPerTransaction()
             ? LedgerReceiptPairing.Pair(input.DetailReceiptLines, input.DetailInvoiceLinks)
             : EmptyTrace;
 
@@ -293,7 +293,7 @@ public static class CustomerLedgerBuilder
         List<SortableEntry> entries, CustomerLedgerInput input, Customer customer,
         IReadOnlyDictionary<string, string> depositMethodNameByCode)
     {
-        if (customer.TaxUnit == TaxUnit.Line)
+        if (customer.TaxUnit.IsPerTransaction())
         {
             foreach (var line in input.DetailReceiptLines)
             {

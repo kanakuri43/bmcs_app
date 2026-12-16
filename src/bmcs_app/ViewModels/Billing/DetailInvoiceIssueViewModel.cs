@@ -145,7 +145,7 @@ public partial class DetailInvoiceIssueViewModel(
     private void OpenCustomerSearch()
     {
         var customer = windowService.ShowDialog<CustomerSearchDialog, CustomerSearchDialogViewModel, Customer>(
-            vm => vm.RequiredTaxUnit = TaxUnit.Line);
+            vm => vm.AllowedTaxUnits = [TaxUnit.Line]);
         if (customer is not null)
         {
             _ = RunBusyAsync(() => ApplyCustomerAsync(customer));
@@ -179,6 +179,12 @@ public partial class DetailInvoiceIssueViewModel(
 
     private async Task ApplyCustomerAsync(Customer customer)
     {
+        if (customer.TaxUnit == TaxUnit.SlipPerTransaction)
+        {
+            StatusMessage = "伝票単位（都度）の得意先は明細請求書の対象外です（納品書が請求書を兼ねます）。";
+            return;
+        }
+
         if (customer.TaxUnit != TaxUnit.Line)
         {
             StatusMessage = "内税明細単位（都度得意先）以外は明細請求書の対象外です。";

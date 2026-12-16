@@ -31,7 +31,7 @@ public static class MonthlyClosingCalculator
     /// <param name="ledger"><paramref name="input"/> から <see cref="CustomerLedgerBuilder.Build"/> で得た結果。</param>
     /// <param name="previousClosingBalance">前月の確定行の当月残高。確定行が無ければ null（元帳の月初残高を使う）。</param>
     /// <exception cref="InvalidOperationException">
-    /// <see cref="TaxUnit.Slip"/> の得意先で、再計算した伝票税額の合計が保存済み <c>slip_tax_amount</c> と一致しない場合。
+    /// <see cref="TaxUnit.Slip"/>／<see cref="TaxUnit.SlipPerTransaction"/> の得意先で、再計算した伝票税額の合計が保存済み <c>slip_tax_amount</c> と一致しない場合。
     /// </exception>
     public static MonthlyClosingAmounts Calculate(
         CustomerLedgerInput input, CustomerLedgerResult ledger, decimal? previousClosingBalance)
@@ -50,7 +50,7 @@ public static class MonthlyClosingCalculator
 
         decimal salesAmount;
         TaxSummary breakdown;
-        if (customer.TaxUnit == TaxUnit.Line)
+        if (customer.TaxUnit.IsTaxInclusive())
         {
             // 内税: sales.amount は税込。売上＝税抜額、消費税額＝内税額とし、売上＋税で税込に戻す。
             var buckets = monthLines
@@ -80,10 +80,10 @@ public static class MonthlyClosingCalculator
                 .GroupBy(s => s.TaxCategory)
                 .Select(g => new TaxRateBucket(g.Key, 0m, g.Sum(s => s.Amount), 0m)));
 
-    /// <summary>外税（請求単位・伝票単位）の税額のみの内訳（対価額は0）。</summary>
+    /// <summary>外税（請求単位・伝票単位・伝票単位（都度））の税額のみの内訳（対価額は0）。</summary>
     private static TaxSummary TaxBreakdown(CustomerLedgerInput input, Customer customer, List<Sales> monthLines)
     {
-        if (customer.TaxUnit == TaxUnit.Slip)
+        if (customer.TaxUnit.HasSlipTax())
         {
             var slips = monthLines.GroupBy(s => s.SalesSlipNumber).ToList();
             var perSlip = ConsumptionTaxCalculator.CalculateExternalTaxPerSlip(

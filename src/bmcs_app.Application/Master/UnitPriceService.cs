@@ -59,7 +59,7 @@ public sealed class UnitPriceResolver(
 
         // 税率は内税得意先の掛率計算でしか使わないので、必要なときだけ解決する
         // （税率マスタが無い環境でも、それ以外の単価決定は例外にしない）。
-        var taxRate = rate is not null && price is null && customer?.TaxUnit == TaxUnit.Line
+        var taxRate = rate is not null && price is null && customer?.TaxUnit.IsTaxInclusive() == true
             ? TaxRateResolver.ResolveRate(taxRateMasters, slipDate, product.TaxCategory)
             : 0m;
 

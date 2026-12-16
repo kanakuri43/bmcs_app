@@ -13,7 +13,7 @@ namespace bmcs_app.Domain.Calculations;
 /// （<c>docs/database-schema.md</c> 2.9節のスナップショット規則を壊さないため）。
 /// </param>
 /// <param name="Amount">
-/// 外税計算（<see cref="TaxUnit.Invoice"/> / <see cref="TaxUnit.Slip"/>）では税抜金額、
+/// 外税計算（<see cref="TaxUnit.Invoice"/> / <see cref="TaxUnit.Slip"/> / <see cref="TaxUnit.SlipPerTransaction"/>）では税抜金額、
 /// 内税計算（<see cref="TaxUnit.Line"/>）では税込金額。返品・値引はマイナス。
 /// </param>
 public readonly record struct TaxLine(TaxCategory TaxCategory, decimal TaxRate, decimal Amount);

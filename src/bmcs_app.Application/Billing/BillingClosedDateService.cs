@@ -9,7 +9,7 @@ namespace bmcs_app.Application.Billing;
 /// 請求締め済み期間への売上・入金の新規登録／日付変更を防ぐ入口バリデーション（docs/design_document.md
 /// 25章「ジャーナル系の日付制限」）。判定自体は<see cref="BillingClosedDateEvaluator"/>（Domain純粋関数）
 /// に委ね、本クラスはDBアクセス（対象得意先の確定済み<c>billing</c>のうち最新の<c>billing_date</c>の照会）
-/// のみ担う。都度得意先（<see cref="TaxUnit.Line"/>）は<c>billing</c>を1件も持たないため、税単位で
+/// のみ担う。都度得意先（<see cref="TaxUnit.Line"/>／<see cref="TaxUnit.SlipPerTransaction"/>）は<c>billing</c>を1件も持たないため、税単位で
 /// 分岐せずとも自動的に無制限になる。
 ///
 /// <c>billings</c>は請求集約先（<c>billing_customer_code</c>）にしか作られない（親子請求、

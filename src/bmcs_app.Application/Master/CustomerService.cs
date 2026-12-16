@@ -277,10 +277,10 @@ public class CustomerService(
         }
     }
 
-    /// <summary>締日と税区分の組み合わせが有効か（都度＝締日0＋内税明細単位／締め＝締日1〜31・99＋請求単位か伝票単位）。</summary>
+    /// <summary>締日と税区分の組み合わせが有効か（都度＝締日0＋内税明細単位か伝票単位（都度）／締め＝締日1〜31・99＋請求単位か伝票単位）。</summary>
     public static bool IsValidTaxUnitClosingDayCombo(byte closingDay, TaxUnit taxUnit)
-        => (taxUnit == TaxUnit.Line && closingDay == 0)
-            || (taxUnit is TaxUnit.Invoice or TaxUnit.Slip && (closingDay is >= 1 and <= 31 or 99));
+        => (taxUnit.IsPerTransaction() && closingDay == 0)
+            || (taxUnit.IsClosing() && (closingDay is >= 1 and <= 31 or 99));
 
     private static void ValidateTaxUnitClosingDayCombo(byte closingDay, TaxUnit taxUnit)
     {

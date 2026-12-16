@@ -63,11 +63,11 @@ public class CustomerLedgerQueryService(BmcsDbContext dbContext)
         // 請求集約先（Customer.IsBillingRoot）はグループ全体（自身＋全請求集約元）の売上・入金を
         // 含めないと残高が正しくならない（docs/design_document.md 28章）。
         // 請求集約元はグループ展開せず自身の売上のみ（＝取引履歴のみモードのスコープそのもの）。
-        // 都度得意先（TaxUnit.Line）は請求集約に一切参加できない（CHECK制約）ため、
+        // 都度得意先は請求集約に一切参加できない（CHECK制約）ため、
         // グループ解決クエリ自体を省略する（SettlementService.RecalculateForBillingGroupAsync
-        // が TaxUnit.Line を RecalculateDetailAsync へ分岐して同クエリを回避するのと同じ理由）。
+        // が都度得意先を RecalculateDetailAsync へ分岐して同クエリを回避するのと同じ理由）。
         List<string> groupCodes = [customerCode];
-        if (customer is { IsBillingRoot: true, TaxUnit: not TaxUnit.Line })
+        if (customer.IsBillingRoot && customer.TaxUnit.IsClosing())
         {
             groupCodes = await dbContext.Customers.AsNoTracking()
                 .Where(c => c.BillingCustomerCode == customer.CustomerCode)
@@ -90,7 +90,7 @@ public class CustomerLedgerQueryService(BmcsDbContext dbContext)
         List<Domain.Entities.DetailReceipt> detailReceiptLines = [];
         List<Domain.Entities.DetailInvoiceSalesLine> invoiceLinks = [];
 
-        if (customer.TaxUnit == TaxUnit.Line)
+        if (customer.TaxUnit.IsPerTransaction())
         {
             detailReceiptLines = await dbContext.DetailReceipts.AsNoTracking()
                 .Where(r => r.CustomerCode == customerCode && !r.IsDeleted)

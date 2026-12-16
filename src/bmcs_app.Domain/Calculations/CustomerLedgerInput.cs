@@ -16,7 +16,7 @@ namespace bmcs_app.Domain.Calculations;
 /// の得意先でのみ使用する。解除済みは呼び出し元が除外して渡す（product-spec.md「解除済＝集計対象外」）。
 /// </param>
 /// <param name="ReceiptLines">締め得意先（<see cref="Enums.TaxUnit.Invoice"/>／<see cref="Enums.TaxUnit.Slip"/>）の入金明細行。</param>
-/// <param name="DetailReceiptLines">都度得意先（<see cref="Enums.TaxUnit.Line"/>）の明細入金行。</param>
+/// <param name="DetailReceiptLines">都度得意先（<see cref="Enums.TaxUnit.Line"/>／<see cref="Enums.TaxUnit.SlipPerTransaction"/>）の明細入金行。</param>
 /// <param name="DetailInvoiceLinks">明細請求書と売上明細行の連携（都度得意先のみ使用）。</param>
 /// <param name="DepositMethods">
 /// 入金方法マスタの全行（無効化済みを含む。過去の入金が参照するコードの名称解決に使うため）。

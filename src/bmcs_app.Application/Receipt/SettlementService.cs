@@ -57,7 +57,7 @@ public class SettlementService(
         var employeeCode = currentEmployeeContext.EmployeeCode;
         var now = DateTime.Now;
 
-        var result = customer.TaxUnit == TaxUnit.Line
+        var result = customer.TaxUnit.IsPerTransaction()
             ? await RecalculateDetailAsync(customerCode, employeeCode, now, cancellationToken)
             : await RecalculateClosingAsync(customer, employeeCode, now, cancellationToken);
 
@@ -134,7 +134,7 @@ public class SettlementService(
 
             for (var i = 0; i < ordered.Count; i++)
             {
-                updatedSalesCount += ApplySettlement(ordered[i], allocations[i], employeeCode, now);
+                updatedSalesCount += ApplySettlement(ordered[i], ordered[i].Amount, allocations[i], employeeCode, now);
             }
         }
 
@@ -158,17 +158,20 @@ public class SettlementService(
     }
 
     /// <summary>
-    /// 都度得意先（<see cref="TaxUnit.Line"/>）。<c>detail_receipt</c>の充当先は2種類あり、
+    /// 都度得意先（<see cref="TaxUnit.Line"/>／<see cref="TaxUnit.SlipPerTransaction"/>）。<c>detail_receipt</c>の充当先は2種類あり、
     /// 売上明細行の直接指定（<see cref="DetailReceiptTargetType.SalesLine"/>）を先に確定し、
     /// 残額（<c>amount - 直接充当額</c>）を明細請求書経由（<see cref="DetailReceiptTargetType.DetailInvoice"/>）
     /// の配分に回す（名指しした指示を導出より優先する）。1つの売上明細行に両方が同時に
     /// 効くことはある（<c>docs/database-schema.md</c> 2.11節）。
+    /// 対象額は<see cref="SettlementTargetCalculator"/>で求める（伝票単位（都度）は伝票の最終行に伝票税額を含む）。
     /// </summary>
     private async Task<SettlementRecalculationResult> RecalculateDetailAsync(
         string customerCode, string employeeCode, DateTime now, CancellationToken cancellationToken)
     {
         var salesLines = await dbContext.Sales
-            .Where(s => s.CustomerCode == customerCode && s.TaxUnit == TaxUnit.Line && !s.IsDeleted)
+            .Where(s => s.CustomerCode == customerCode
+                && (s.TaxUnit == TaxUnit.Line || s.TaxUnit == TaxUnit.SlipPerTransaction)
+                && !s.IsDeleted)
             .ToListAsync(cancellationToken);
 
         var detailReceiptLines = await dbContext.DetailReceipts
@@ -192,13 +195,15 @@ public class SettlementService(
             .GroupBy(r => r.TargetDetailInvoiceNumber!)
             .ToDictionary(g => g.Key, g => g.Sum(r => r.AllocatedAmount + r.FeeAdjustmentAmount));
 
-        // 直接指定分を先に確定する（対象額=amountで頭打ち。単一要素リストで Allocate を再利用）。
+        var targets = SettlementTargetCalculator.Compute(salesLines);
+
+        // 直接指定分を先に確定する（対象額で頭打ち。単一要素リストで Allocate を再利用）。
         var directAllocated = new Dictionary<(string SalesSlipNumber, short LineNumber), decimal>();
         foreach (var line in salesLines)
         {
             var key = (line.SalesSlipNumber, line.LineNumber);
             directAllocated[key] = directByLine.TryGetValue(key, out var directPool)
-                ? SettlementAllocator.Allocate([line.Amount], directPool)[0]
+                ? SettlementAllocator.Allocate([targets[key]], directPool)[0]
                 : 0m;
         }
 
@@ -207,8 +212,8 @@ public class SettlementService(
         // 明細請求書に属さない行（直接指定のみ、または全く未消込）。
         foreach (var line in salesLines.Where(s => !invoiceByLine.ContainsKey((s.SalesSlipNumber, s.LineNumber))))
         {
-            var settled = directAllocated[(line.SalesSlipNumber, line.LineNumber)];
-            updatedSalesCount += ApplySettlement(line, settled, employeeCode, now);
+            var key = (line.SalesSlipNumber, line.LineNumber);
+            updatedSalesCount += ApplySettlement(line, targets[key], directAllocated[key], employeeCode, now);
         }
 
         // 明細請求書に属する行は、請求書ごとに残額(amount-直接充当額)を配分する。
@@ -221,14 +226,14 @@ public class SettlementService(
                 .OrderBy(s => s.SlipDate).ThenBy(s => s.SalesSlipNumber).ThenBy(s => s.LineNumber)
                 .ToList();
             var remainingTargets = ordered
-                .Select(s => s.Amount - directAllocated[(s.SalesSlipNumber, s.LineNumber)])
+                .Select(s => targets[(s.SalesSlipNumber, s.LineNumber)] - directAllocated[(s.SalesSlipNumber, s.LineNumber)])
                 .ToList();
             var invoiceShare = SettlementAllocator.Allocate(remainingTargets, pool);
 
             for (var i = 0; i < ordered.Count; i++)
             {
-                var settled = directAllocated[(ordered[i].SalesSlipNumber, ordered[i].LineNumber)] + invoiceShare[i];
-                updatedSalesCount += ApplySettlement(ordered[i], settled, employeeCode, now);
+                var key = (ordered[i].SalesSlipNumber, ordered[i].LineNumber);
+                updatedSalesCount += ApplySettlement(ordered[i], targets[key], directAllocated[key] + invoiceShare[i], employeeCode, now);
             }
         }
 
@@ -252,9 +257,9 @@ public class SettlementService(
     /// 逆方針。再計算は得意先の全行に及ぶ派生更新であり、無関係な行まで rowversion 照合対象にすると
     /// 別の伝票を編集中の利用者を不要に弾くため。docs/architecture.md 9章）。
     /// </summary>
-    private static int ApplySettlement(SalesEntity line, decimal settled, string employeeCode, DateTime now)
+    private static int ApplySettlement(SalesEntity line, decimal target, decimal settled, string employeeCode, DateTime now)
     {
-        var status = SettlementStatusCalculator.Determine(line.Amount, settled);
+        var status = SettlementStatusCalculator.Determine(target, settled);
         if (line.SettledAmount == settled && line.SettlementStatus == status)
         {
             return 0;

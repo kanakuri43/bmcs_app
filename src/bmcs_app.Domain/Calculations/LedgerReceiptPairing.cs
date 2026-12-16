@@ -4,7 +4,7 @@ using bmcs_app.Domain.Enums;
 namespace bmcs_app.Domain.Calculations;
 
 /// <summary>
-/// 都度得意先（<see cref="TaxUnit.Line"/>）の売上明細行に対し、消込の証跡となる明細入金行
+/// 都度得意先（<see cref="TaxUnit.Line"/>／<see cref="TaxUnit.SlipPerTransaction"/>）の売上明細行に対し、消込の証跡となる明細入金行
 /// （<see cref="DetailReceipt"/>）を紐づける。
 ///
 /// **表示専用であり、残高計算には使わない。** 残高（<see cref="LedgerEntryKind.Receipt"/> の

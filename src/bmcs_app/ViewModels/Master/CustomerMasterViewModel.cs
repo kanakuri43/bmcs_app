@@ -55,6 +55,7 @@ public partial class CustomerMasterViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsClosingTransaction))]
+    [NotifyPropertyChangedFor(nameof(IsOneOffTransaction))]
     public partial TransactionType TransactionType { get; set; } = TransactionType.OneOff;
 
     /// <summary>都度取引は請求集約できない（空欄＝自分自身で固定）ので、請求集約欄を非表示にして入力済みの値を消す。</summary>
@@ -70,8 +71,14 @@ public partial class CustomerMasterViewModel(
     /// <summary>締め取引かどうか（締日・税区分の入力欄の表示切替に使う）。</summary>
     public bool IsClosingTransaction => TransactionType == TransactionType.Closing;
 
+    /// <summary>都度取引かどうか（都度取引の税区分の入力欄の表示切替に使う）。</summary>
+    public bool IsOneOffTransaction => TransactionType == TransactionType.OneOff;
+
     /// <summary>締め取引で選択可能な税区分（請求単位／伝票単位のみ）。</summary>
     public static IReadOnlyList<TaxUnit> ClosingTaxUnitOptions { get; } = [TaxUnit.Invoice, TaxUnit.Slip];
+
+    /// <summary>都度取引で選択可能な税区分（内税明細単位／伝票単位（都度））。</summary>
+    public static IReadOnlyList<TaxUnit> OneOffTaxUnitOptions { get; } = [TaxUnit.Line, TaxUnit.SlipPerTransaction];
 
     /// <summary>端数区分の選択肢。</summary>
     public static IReadOnlyList<RoundingType> RoundingTypeOptions { get; } =
@@ -84,6 +91,10 @@ public partial class CustomerMasterViewModel(
     /// <summary>締め取引のときのみ使用する税区分（Invoice/Slipのいずれか）。</summary>
     [ObservableProperty]
     public partial TaxUnit ClosingTaxUnit { get; set; } = TaxUnit.Invoice;
+
+    /// <summary>都度取引のときのみ使用する税区分（Line/SlipPerTransactionのいずれか）。</summary>
+    [ObservableProperty]
+    public partial TaxUnit OneOffTaxUnit { get; set; } = TaxUnit.Line;
 
     [ObservableProperty]
     public partial RoundingType RoundingType { get; set; } = RoundingType.RoundHalfUp;
@@ -337,12 +348,14 @@ public partial class CustomerMasterViewModel(
             TransactionType = TransactionType.OneOff;
             ClosingDayText = string.Empty;
             ClosingTaxUnit = TaxUnit.Invoice;
+            OneOffTaxUnit = customer.TaxUnit;
         }
         else
         {
             TransactionType = TransactionType.Closing;
             ClosingDayText = customer.ClosingDay.ToString();
             ClosingTaxUnit = customer.TaxUnit;
+            OneOffTaxUnit = TaxUnit.Line;
         }
 
         BillingCustomerCodeText = customer.IsBillingRoot ? string.Empty : customer.BillingCustomerCode;
@@ -380,7 +393,7 @@ public partial class CustomerMasterViewModel(
         if (TransactionType == TransactionType.OneOff)
         {
             closingDay = 0;
-            taxUnit = TaxUnit.Line;
+            taxUnit = OneOffTaxUnit;
         }
         else
         {
@@ -517,6 +530,7 @@ public partial class CustomerMasterViewModel(
         TransactionType = TransactionType.OneOff;
         ClosingDayText = string.Empty;
         ClosingTaxUnit = TaxUnit.Invoice;
+        OneOffTaxUnit = TaxUnit.Line;
         RoundingType = RoundingType.RoundHalfUp;
         PrintRepresentativeFlag = false;
         InvoiceFormat = InvoiceFormat.A;

@@ -32,7 +32,7 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
         new("摘要", 76, ReportColumnAlign.Left),
     ];
 
-    private readonly IReadOnlyList<ReportColumn> _columns = data.TaxUnit == TaxUnit.Line
+    private readonly IReadOnlyList<ReportColumn> _columns = data.TaxUnit.IsTaxInclusive()
         ? ColumnDefinitions.Select((c, i) => i switch
             {
                 4 => c with { Header = "単価(税込)" },

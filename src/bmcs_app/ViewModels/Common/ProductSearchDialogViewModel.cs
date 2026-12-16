@@ -50,7 +50,7 @@ public partial class ProductSearchDialogViewModel(
     public DateOnly TargetSlipDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);
 
     /// <summary>マスタ軸の単価列ヘッダ。表示と転記される単価が食い違わないよう、転記元と同じ判定を使う。</summary>
-    public string MasterUnitPriceHeader => TargetCustomer?.TaxUnit == TaxUnit.Line ? "単価(税込)" : "単価(税抜)";
+    public string MasterUnitPriceHeader => TargetCustomer?.TaxUnit.IsTaxInclusive() == true ? "単価(税込)" : "単価(税抜)";
 
     private UnitPriceResolver? _unitPriceResolver;
 

@@ -16,6 +16,7 @@ public class EnumDisplayConverter : IValueConverter
         TaxUnit.Invoice => "請求単位",
         TaxUnit.Slip => "伝票単位",
         TaxUnit.Line => "内税明細単位",
+        TaxUnit.SlipPerTransaction => "伝票単位（都度）",
         RoundingType.Floor => "切捨",
         RoundingType.RoundHalfUp => "四捨五入",
         RoundingType.Ceiling => "切上",

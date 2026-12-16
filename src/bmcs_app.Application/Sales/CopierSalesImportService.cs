@@ -165,7 +165,7 @@ public class CopierSalesImportService(
 
         // 内税明細単位の得意先は単価が税込のため、CSVの税別金額に税率を掛けて得意先の端数区分で1回だけ丸める。
         var taxRate = TaxRateResolver.ResolveRate(taxRates, src.ClosingDate, product.TaxCategory);
-        var unitPrice = customer.TaxUnit == TaxUnit.Line
+        var unitPrice = customer.TaxUnit.IsTaxInclusive()
             ? TaxRounding.RoundToYen(src.AmountExcludingTax * (1m + taxRate / 100m), customer.RoundingType)
             : src.AmountExcludingTax;
 

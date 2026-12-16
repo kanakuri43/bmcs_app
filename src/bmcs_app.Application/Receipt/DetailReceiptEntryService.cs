@@ -53,7 +53,9 @@ public class DetailReceiptEntryService(
     /// <summary>
     /// 売上伝票タブの候補（画面表示用、保存しない）。未消込・一部消込の両方を含む
     /// （一部消込済みの行を候補から外すと残額を永久に入金できなくなるため）。
-    /// 表示・取込金額は残額（<c>amount - settled_amount</c>）とする。
+    /// 表示・取込金額は残額（消込対象額 − <c>settled_amount</c>）とする。消込対象額は
+    /// <see cref="SettlementTargetCalculator"/>で求める（伝票単位（都度）は伝票の最終行に伝票税額を含む）。
+    /// 伝票単位（都度）の得意先は、全行が未消込の伝票の全行を返す（伝票まるごとでしか入金できないため）。
     /// </summary>
     public async Task<IReadOnlyList<DetailReceiptSalesCandidate>> GetSalesLineCandidatesAsync(
         string customerCode, CancellationToken cancellationToken = default)
@@ -62,7 +64,8 @@ public class DetailReceiptEntryService(
             .OrderBy(s => s.SlipDate).ThenBy(s => s.SalesSlipNumber).ThenBy(s => s.LineNumber)
             .ToListAsync(cancellationToken);
 
-        return lines.Select(ToSalesCandidate).ToList();
+        var targets = SettlementTargetCalculator.Compute(lines);
+        return lines.Select(s => ToSalesCandidate(s, targets[(s.SalesSlipNumber, s.LineNumber)])).ToList();
     }
 
     /// <summary>
@@ -142,7 +145,12 @@ public class DetailReceiptEntryService(
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        var customer = await GetLineCustomerAsync(customerCode, cancellationToken);
+        var customer = await GetPerTransactionCustomerAsync(customerCode, cancellationToken);
+
+        if (customer.TaxUnit == TaxUnit.SlipPerTransaction && invoiceNumbers.Count > 0)
+        {
+            throw new DetailReceiptEntryException("伝票単位（都度）の得意先は明細請求書を指定して入金できません。売上伝票を指定してください。");
+        }
 
         // 二重充当の防止: 選択した明細請求書に連携している売上明細行が、同じ伝票内で
         // 直接指定としても選ばれていないか（docs/database-schema.md 2.11節、両方が同時に
@@ -167,6 +175,12 @@ public class DetailReceiptEntryService(
         // 頼らずサーバー側で確定する（docs/architecture.md 9章、明細請求書の発行処理 IssueAsync と同じ方式）。
         var candidateSales = await BuildSalesLineCandidateQuery(customer.CustomerCode, tracking: true)
             .ToDictionaryAsync(s => (s.SalesSlipNumber, s.LineNumber), cancellationToken);
+        var candidateTargets = SettlementTargetCalculator.Compute(candidateSales.Values);
+        if (customer.TaxUnit == TaxUnit.SlipPerTransaction)
+        {
+            EnsureWholeSlips(salesKeys, candidateSales.Keys.Select(k => (k.SalesSlipNumber, k.LineNumber)));
+        }
+
         var candidateInvoices = await BuildDetailInvoiceCandidateQuery(customer.CustomerCode, tracking: true)
             .ToDictionaryAsync(d => d.DetailInvoiceNumber, cancellationToken);
 
@@ -191,7 +205,7 @@ public class DetailReceiptEntryService(
                         $"削除済みのいずれか）。SalesSlipNumber={key.Item1} LineNumber={key.Item2}");
                 }
 
-                allocatedAmount = sales.Amount - sales.SettledAmount;
+                allocatedAmount = candidateTargets[key] - sales.SettledAmount;
             }
             else
             {
@@ -392,6 +406,25 @@ public class DetailReceiptEntryService(
             throw new DetailReceiptEntryException("訂正で全行を削除することはできません。取消をご利用ください。");
         }
 
+        var customerTaxUnit = await dbContext.Customers.AsNoTracking()
+            .Where(c => c.CustomerCode == currentLines[0].CustomerCode)
+            .Select(c => c.TaxUnit)
+            .SingleAsync(cancellationToken);
+        if (customerTaxUnit == TaxUnit.SlipPerTransaction)
+        {
+            // 伝票単位（都度）は売上伝票まるごとでしか入金できないため、削除も伝票まるごとに限る
+            // （一部の行だけ消すと一部入金になる。docs/design_document.md 19-3）。
+            var partiallyDeleted = currentLines
+                .Where(l => l.TargetType == DetailReceiptTargetType.SalesLine)
+                .GroupBy(l => l.TargetSalesSlipNumber!)
+                .Any(g => g.Any(l => l.IsDeleted) && g.Any(l => !l.IsDeleted));
+            if (partiallyDeleted)
+            {
+                throw new DetailReceiptEntryException(
+                    "伝票単位（都度）の得意先は、売上伝票の一部の行だけを削除できません。売上伝票ごとにすべての行を削除してください。");
+            }
+        }
+
         // 伝票単位の値を生き残る全行へ反映する。receipt_amount は全行同値の不変条件
         // （DetailReceiptEntryService.SaveNewAsync 参照）を、行の一部だけを論理削除した後も
         // 維持する必要があるため、Σ AllocatedAmount を都度ここで書き直す
@@ -560,14 +593,14 @@ public class DetailReceiptEntryService(
         }
     }
 
-    private async Task<CustomerEntity> GetLineCustomerAsync(string customerCode, CancellationToken cancellationToken)
+    private async Task<CustomerEntity> GetPerTransactionCustomerAsync(string customerCode, CancellationToken cancellationToken)
     {
         var customer = await dbContext.Customers
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.CustomerCode == customerCode && !c.IsDeleted, cancellationToken)
             ?? throw new DetailReceiptEntryException($"得意先コード「{customerCode}」が見つかりません。");
 
-        if (customer.TaxUnit != TaxUnit.Line)
+        if (!customer.TaxUnit.IsPerTransaction())
         {
             throw new DetailReceiptEntryException(
                 "締め得意先（請求単位／伝票単位）はこの画面では入金登録できません。入金入力画面をご利用ください。");
@@ -580,15 +613,20 @@ public class DetailReceiptEntryService(
     /// 売上伝票タブの対象条件: 都度得意先・未削除・消込完了でない（未消込／一部消込の両方を含む）・
     /// 金額ゼロでない。明細請求書への連携有無は問わない（一部だけ入金があるケースを直接指定で
     /// 救うため。docs/design_document.md 18章）。
+    /// 伝票単位（都度）は、全行が未消込の伝票の全行（金額ゼロの行も含む）とする。伝票まるごとでしか
+    /// 入金できず、最終行の消込対象額に伝票税額が載るため、伝票の行がそろっている必要がある。
     /// </summary>
     private IQueryable<SalesEntity> BuildSalesLineCandidateQuery(string customerCode, bool tracking)
     {
         var query = dbContext.Sales
-            .Where(s => s.CustomerCode == customerCode
-                && s.TaxUnit == TaxUnit.Line
-                && !s.IsDeleted
-                && s.SettlementStatus != SettlementStatus.FullySettled
-                && s.Amount != 0m);
+            .Where(s => s.CustomerCode == customerCode && !s.IsDeleted)
+            .Where(s => (s.TaxUnit == TaxUnit.Line
+                    && s.SettlementStatus != SettlementStatus.FullySettled
+                    && s.Amount != 0m)
+                || (s.TaxUnit == TaxUnit.SlipPerTransaction
+                    && !dbContext.Sales.Any(o => o.SalesSlipNumber == s.SalesSlipNumber
+                        && !o.IsDeleted
+                        && o.SettledAmount != 0m)));
 
         return tracking ? query : query.AsNoTracking();
     }
@@ -615,7 +653,28 @@ public class DetailReceiptEntryService(
         return tracking ? query : query.AsNoTracking();
     }
 
-    private static DetailReceiptSalesCandidate ToSalesCandidate(SalesEntity s) => new(
+    /// <summary>
+    /// 伝票単位（都度）で、指定した売上明細行が伝票まるごと（候補にある伝票の全行）かを検証する。
+    /// </summary>
+    private static void EnsureWholeSlips(
+        IReadOnlyCollection<(string SlipNumber, short LineNumber)> selected,
+        IEnumerable<(string SlipNumber, short LineNumber)> candidates)
+    {
+        var candidateLinesBySlip = candidates
+            .GroupBy(c => c.SlipNumber)
+            .ToDictionary(g => g.Key, g => g.Select(c => c.LineNumber).ToHashSet());
+
+        foreach (var slip in selected.GroupBy(k => k.SlipNumber))
+        {
+            if (candidateLinesBySlip.TryGetValue(slip.Key, out var all) && !all.SetEquals(slip.Select(k => k.LineNumber)))
+            {
+                throw new DetailReceiptEntryException(
+                    $"伝票単位（都度）の得意先は、売上伝票のすべての行をまとめて入金してください。SalesSlipNumber={slip.Key}");
+            }
+        }
+    }
+
+    private static DetailReceiptSalesCandidate ToSalesCandidate(SalesEntity s, decimal settlementTarget) => new(
         s.SalesSlipNumber,
         s.LineNumber,
         s.SlipDate,
@@ -626,7 +685,7 @@ public class DetailReceiptEntryService(
         s.UnitPrice,
         s.Amount,
         s.SettledAmount,
-        s.Amount - s.SettledAmount,
+        settlementTarget - s.SettledAmount,
         s.LineRemarks);
 }
 

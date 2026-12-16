@@ -1124,13 +1124,23 @@ RecalculateForBillingGroupAsync`が呼ばれる（各メソッドの末尾）た
 `AllocationStatusCalculator`）自体に誤りがあった場合には検出できない。計算ロジックを経由しない
 生SQLで次の不変条件を確認でき、いずれも該当0件でなければならない。
 
+対象額（`target`）は16-1のとおり`amount`だが、伝票単位（都度）（`tax_unit=4`）の伝票の最終行だけ
+`amount + slip_tax_amount`になる（`SettlementTargetCalculator`）。
+
 ```sql
--- sales: settled_amount が amount を超えていないか
-SELECT COUNT(*) FROM dbo.sales WHERE is_deleted = 0 AND ABS(settled_amount) > ABS(amount);
--- sales: settlement_status とカラム値の不整合
-SELECT COUNT(*) FROM dbo.sales WHERE is_deleted = 0 AND settlement_status <> (
-  CASE WHEN settled_amount = 0 OR amount = 0 THEN 1
-       WHEN SIGN(settled_amount) = SIGN(amount) AND ABS(settled_amount) >= ABS(amount) THEN 3
+WITH t AS (
+  SELECT s.settled_amount, s.settlement_status,
+         s.amount + CASE WHEN s.tax_unit = 4 AND s.line_number = (
+                       SELECT MAX(o.line_number) FROM dbo.sales o
+                       WHERE o.sales_slip_number = s.sales_slip_number AND o.is_deleted = 0)
+                     THEN s.slip_tax_amount ELSE 0 END AS target
+  FROM dbo.sales s WHERE s.is_deleted = 0)
+-- sales: settled_amount が対象額を超えていないか
+SELECT COUNT(*) FROM t WHERE ABS(settled_amount) > ABS(target);
+-- sales: settlement_status とカラム値の不整合（WITH は1文にしか効かないので、同じ WITH t を付けて実行する）
+SELECT COUNT(*) FROM t WHERE settlement_status <> (
+  CASE WHEN settled_amount = 0 OR target = 0 THEN 1
+       WHEN SIGN(settled_amount) = SIGN(target) AND ABS(settled_amount) >= ABS(target) THEN 3
        ELSE 2 END);
 -- receipt / detail_receipt: allocation_status と伝票ごとの充当額合計から導いた状態の不一致（JOINで集計）
 -- detail_receipt: receipt_amount が同一伝票の全行で同値であること

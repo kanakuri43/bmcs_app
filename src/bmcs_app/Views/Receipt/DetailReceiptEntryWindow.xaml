@@ -218,7 +218,8 @@
 
                             <ListView Grid.Row="1"
                                       ItemsSource="{Binding CandidateSlips}"
-                                      SelectedItem="{Binding SelectedCandidateSlip, Mode=TwoWay}">
+                                      SelectedItem="{Binding SelectedCandidateSlip, Mode=TwoWay}"
+                                      beh:RowActivationBehavior.Command="{Binding AddLineCommand}">
                                 <ListView.View>
                                     <GridView>
                                         <GridViewColumn Header="伝票No." Width="110" DisplayMemberBinding="{Binding SalesSlipNumber}" />
@@ -244,7 +245,7 @@
                     </TabItem>
 
                     <!-- タブ: 明細請求書 -->
-                    <TabItem Header="明細請求書">
+                    <TabItem Header="明細請求書" IsEnabled="{Binding IsInvoiceTabEnabled}">
                         <Grid Margin="0,4,0,0">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />

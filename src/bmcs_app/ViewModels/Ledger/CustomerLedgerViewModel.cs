@@ -302,6 +302,7 @@ public partial class CustomerLedgerViewModel(
         TaxUnit.Invoice => $"請求単位・{ClosingDayLabel(customer.ClosingDay)}",
         TaxUnit.Slip => $"伝票単位・{ClosingDayLabel(customer.ClosingDay)}",
         TaxUnit.Line => "内税明細単位（都度）",
+        TaxUnit.SlipPerTransaction => "伝票単位（都度）",
         _ => string.Empty,
     };
 
@@ -347,7 +348,7 @@ public partial class CustomerLedgerViewModel(
                 break;
 
             case LedgerEntryKind.Receipt when entry.ReceiptSlipNumber is { } receiptSlipNumber:
-                if (_customer?.TaxUnit == TaxUnit.Line)
+                if (_customer?.TaxUnit.IsPerTransaction() == true)
                 {
                     OpenDetailReceiptPreview(receiptSlipNumber);
                 }

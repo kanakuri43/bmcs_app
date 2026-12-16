@@ -36,7 +36,7 @@ public sealed class StandardUnitPriceCalculator : IUnitPriceCalculator
             }
 
             var price = product.CatalogPrice * customerRate.CatalogPriceRate / 100m;
-            if (customer.TaxUnit == TaxUnit.Line)
+            if (customer.TaxUnit.IsTaxInclusive())
             {
                 price *= 1m + taxRate / 100m;
             }
@@ -46,7 +46,7 @@ public sealed class StandardUnitPriceCalculator : IUnitPriceCalculator
 
         return customer.TaxUnit switch
         {
-            TaxUnit.Invoice or TaxUnit.Slip => product.StandardUnitPriceExclTax,
+            TaxUnit.Invoice or TaxUnit.Slip or TaxUnit.SlipPerTransaction => product.StandardUnitPriceExclTax,
             TaxUnit.Line => product.StandardUnitPriceInclTax,
             _ => throw new ArgumentOutOfRangeException(nameof(customer), customer.TaxUnit, "未対応の税区分です。"),
         };

@@ -54,7 +54,7 @@ public class DeliveryNoteService(
         var roundingType = customer?.RoundingType ?? RoundingType.RoundHalfUp;
 
         var (breakdowns, taxTotal) = BuildTaxBreakdown(header.TaxUnit, lines, roundingType, salesSlipNumber);
-        var taxExcludedTotal = header.TaxUnit == TaxUnit.Line
+        var taxExcludedTotal = header.TaxUnit.IsTaxInclusive()
             ? lines.Sum(l => l.Amount) - taxTotal
             : lines.Sum(l => l.Amount);
         var grandTotal = taxExcludedTotal + taxTotal;
@@ -164,6 +164,7 @@ public class DeliveryNoteService(
                 return ([], 0m);
 
             case TaxUnit.Slip:
+            case TaxUnit.SlipPerTransaction:
                 var buckets = ConsumptionTaxCalculator.CalculateExternalTaxBuckets(lines.Select(ToTaxLine), roundingType);
                 var savedSlipTax = lines[0].SlipTaxAmount ?? 0m;
                 var computedSlipTax = buckets.Sum(b => b.TaxAmount);

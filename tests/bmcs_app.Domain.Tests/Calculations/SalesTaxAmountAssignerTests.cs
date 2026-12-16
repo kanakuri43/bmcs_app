@@ -80,6 +80,44 @@ public class SalesTaxAmountAssignerTests
         AssertCheckConstraint(lines);
     }
 
+    [Theory]
+    [InlineData(RoundingType.Floor)]
+    [InlineData(RoundingType.RoundHalfUp)]
+    [InlineData(RoundingType.Ceiling)]
+    public void 伝票単位都度は伝票単位と同じく伝票全体で1回だけ計算し全行に同値を複写する(RoundingType roundingType)
+    {
+        var lines = new[]
+        {
+            NewLine(TaxUnit.SlipPerTransaction, TaxCategory.Standard, 10m, 1005m),
+            NewLine(TaxUnit.SlipPerTransaction, TaxCategory.Reduced, 8m, 1006.25m),
+        };
+
+        SalesTaxAmountAssigner.Assign(lines, roundingType);
+
+        var expected = ConsumptionTaxCalculator.CalculateSlipTaxAmount(
+            lines.Select(l => new TaxLine(l.TaxCategory, l.TaxRate, l.Amount)),
+            roundingType);
+
+        Assert.All(lines, l => Assert.Equal(expected, l.SlipTaxAmount));
+        Assert.All(lines, l => Assert.Null(l.TaxAmount));
+        AssertCheckConstraint(lines);
+    }
+
+    [Fact]
+    public void 伝票単位都度の伝票税額の具体値を確認する()
+    {
+        // 標準 1,005 → 100.5、軽減 1,006.25 → 80.5。切捨で 100＋80＝180。
+        var lines = new[]
+        {
+            NewLine(TaxUnit.SlipPerTransaction, TaxCategory.Standard, 10m, 1005m),
+            NewLine(TaxUnit.SlipPerTransaction, TaxCategory.Reduced, 8m, 1006.25m),
+        };
+
+        SalesTaxAmountAssigner.Assign(lines, RoundingType.Floor);
+
+        Assert.All(lines, l => Assert.Equal(180m, l.SlipTaxAmount));
+    }
+
     [Fact]
     public void 内税明細単位の内税額の具体値を確認する()
     {
@@ -137,14 +175,14 @@ public class SalesTaxAmountAssignerTests
 
     /// <summary>
     /// DDLのCHECK制約（CK_sales_tax_amount_by_tax_unit）をテスト側に写し取ったアサーション。
-    /// tax_unit=Slip のときだけSlipTaxAmountがNOT NULL、tax_unit=Lineのときだけ
+    /// tax_unit=Slip／SlipPerTransaction のときだけSlipTaxAmountがNOT NULL、tax_unit=Lineのときだけ
     /// TaxAmountがNOT NULLであることを、全ケースから共通で検証する。
     /// </summary>
     private static void AssertCheckConstraint(IReadOnlyList<Sales> lines)
     {
         foreach (var line in lines)
         {
-            Assert.Equal(line.TaxUnit == TaxUnit.Slip, line.SlipTaxAmount is not null);
+            Assert.Equal(line.TaxUnit is TaxUnit.Slip or TaxUnit.SlipPerTransaction, line.SlipTaxAmount is not null);
             Assert.Equal(line.TaxUnit == TaxUnit.Line, line.TaxAmount is not null);
         }
     }

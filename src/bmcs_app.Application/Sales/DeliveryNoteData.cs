@@ -17,7 +17,7 @@ namespace bmcs_app.Application.Sales;
 /// 税率別内訳。<see cref="TaxUnit.Invoice"/>（請求単位）は伝票時点で税額を持たないため常に空。
 /// </param>
 /// <param name="TaxTotal">
-/// <see cref="TaxUnit.Slip"/>は保存済み<c>Sales.SlipTaxAmount</c>、
+/// <see cref="TaxUnit.Slip"/>／<see cref="TaxUnit.SlipPerTransaction"/>は保存済み<c>Sales.SlipTaxAmount</c>、
 /// <see cref="TaxUnit.Line"/>は保存済み<c>Sales.TaxAmount</c>の合計、
 /// <see cref="TaxUnit.Invoice"/>は常に0。
 /// </param>

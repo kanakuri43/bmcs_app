@@ -167,6 +167,11 @@ public class DetailInvoiceService(
             throw new DetailInvoiceException($"得意先が見つかりません。CustomerCode={customerCode}");
         }
 
+        if (customer.TaxUnit == TaxUnit.SlipPerTransaction)
+        {
+            throw new DetailInvoiceException("伝票単位（都度）の得意先は明細請求書を発行できません（納品書が請求書を兼ねます）。");
+        }
+
         if (customer.TaxUnit != TaxUnit.Line)
         {
             throw new DetailInvoiceException("内税明細単位（都度得意先）以外は明細請求書を発行できません。");

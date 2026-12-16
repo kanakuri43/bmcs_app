@@ -93,6 +93,24 @@
                                      VerticalAlignment="Center" />
                     </StackPanel>
 
+                    <Grid Visibility="{Binding IsOneOffTransaction, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" Text="税区分" Margin="0,0,12,8" VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" Width="160" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                  ItemsSource="{Binding OneOffTaxUnitOptions}"
+                                  SelectedItem="{Binding OneOffTaxUnit}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Converter={StaticResource EnumDisplayConverter}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </Grid>
+
                     <Grid Visibility="{Binding IsClosingTransaction, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />

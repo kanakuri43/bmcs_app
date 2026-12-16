@@ -537,10 +537,10 @@ public class ReceiptEntryService(
             .FirstOrDefaultAsync(c => c.CustomerCode == customerCode && !c.IsDeleted, cancellationToken)
             ?? throw new ReceiptEntryException($"得意先コード「{customerCode}」が見つかりません。");
 
-        if (customer.TaxUnit == TaxUnit.Line)
+        if (customer.TaxUnit.IsPerTransaction())
         {
             throw new ReceiptEntryException(
-                "都度得意先（内税明細単位）はこの画面では入金登録できません。明細入金画面をご利用ください。");
+                "都度得意先はこの画面では入金登録できません。明細入金画面をご利用ください。");
         }
 
         if (!customer.IsBillingRoot)

@@ -19,7 +19,7 @@ namespace bmcs_app.Domain.Calculations;
 /// </summary>
 public static class ConsumptionTaxCalculator
 {
-    // ---- 外税（TaxUnit.Invoice / TaxUnit.Slip） ----
+    // ---- 外税（TaxUnit.Invoice / TaxUnit.Slip / TaxUnit.SlipPerTransaction） ----
 
     /// <summary>
     /// 1グループ（請求単位＝請求期間全体／伝票単位＝1伝票）について、

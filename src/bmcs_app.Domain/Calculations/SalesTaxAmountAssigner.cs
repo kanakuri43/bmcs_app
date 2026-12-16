@@ -50,7 +50,8 @@ public static class SalesTaxAmountAssigner
                 break;
 
             case TaxUnit.Slip:
-                // 伝票単位: 伝票全体で1回だけ税額を確定し、同一値を全行に複写する（SUMしない）。
+            case TaxUnit.SlipPerTransaction:
+                // 伝票単位・伝票単位（都度）: 伝票全体で1回だけ税額を確定し、同一値を全行に複写する（SUMしない）。
                 var slipTaxAmount = ConsumptionTaxCalculator.CalculateSlipTaxAmount(
                     slipLines.Select(ToTaxLine),
                     roundingType);

@@ -150,10 +150,31 @@ public partial class DetailReceiptEntryViewModel(
 
     public bool IsInvoiceTabActive => RightTabIndex == 1;
 
-    /// <summary>アクティブなタブで選択されている、取込可能な候補（F2用）。</summary>
+    /// <summary>
+    /// 伝票単位（都度）の得意先か。売上伝票は伝票まるごとでしか取り込めず、明細請求書タブは使えない
+    /// （docs/design_document.md 18-1）。
+    /// </summary>
+    public bool IsSlipPerTransactionCustomer => _customer?.TaxUnit == TaxUnit.SlipPerTransaction;
+
+    /// <summary>明細請求書タブを使えるか（伝票単位（都度）の得意先は明細請求書を使わない）。</summary>
+    public bool IsInvoiceTabEnabled => !IsSlipPerTransactionCustomer;
+
+    /// <summary>アクティブなタブで選択されている、取込可能な候補（F2用）。伝票単位（都度）は上段の伝票。</summary>
     public object? SelectedPayableCandidate => RightTabIndex == 0
-        ? (object?)SelectedSlipLine
+        ? (IsSlipPerTransactionCustomer ? SelectedCandidateSlip : SelectedSlipLine)
         : SelectedInvoiceCandidate;
+
+    private void OnCustomerChanged()
+    {
+        OnPropertyChanged(nameof(IsSlipPerTransactionCustomer));
+        OnPropertyChanged(nameof(IsInvoiceTabEnabled));
+        if (IsSlipPerTransactionCustomer)
+        {
+            RightTabIndex = 0;
+        }
+
+        OnPropertyChanged(nameof(SelectedPayableCandidate));
+    }
 
     private bool CanSave => IsEditable && _customer is not null && Lines.Count > 0;
 
@@ -219,7 +240,7 @@ public partial class DetailReceiptEntryViewModel(
     private void OpenCustomerSearch()
     {
         var customer = windowService.ShowDialog<CustomerSearchDialog, CustomerSearchDialogViewModel, Customer>(
-            vm => vm.RequiredTaxUnit = TaxUnit.Line);
+            vm => vm.AllowedTaxUnits = [TaxUnit.Line, TaxUnit.SlipPerTransaction]);
         if (customer is not null)
         {
             _ = RunBusyAsync(() => ApplyCustomerAsync(customer));
@@ -246,13 +267,14 @@ public partial class DetailReceiptEntryViewModel(
 
     private async Task ApplyCustomerAsync(Customer customer)
     {
-        if (customer.TaxUnit != TaxUnit.Line)
+        if (!customer.TaxUnit.IsPerTransaction())
         {
             StatusMessage = "締め得意先（請求単位／伝票単位）はこの画面では入金登録できません。入金入力画面をご利用ください。";
             return;
         }
 
         _customer = customer;
+        OnCustomerChanged();
         CustomerCode = customer.CustomerCode;
         CustomerName = customer.CustomerName;
 
@@ -321,7 +343,11 @@ public partial class DetailReceiptEntryViewModel(
             : CandidateSlips.FirstOrDefault(s => s.SalesSlipNumber == keepSlipNumber);
     }
 
-    partial void OnSelectedCandidateSlipChanged(DetailReceiptCandidateSlipSummary? value) => RefreshSelectedSlipLines();
+    partial void OnSelectedCandidateSlipChanged(DetailReceiptCandidateSlipSummary? value)
+    {
+        RefreshSelectedSlipLines();
+        OnPropertyChanged(nameof(SelectedPayableCandidate));
+    }
 
     partial void OnSelectedSlipLineChanged(DetailReceiptSalesCandidate? value) =>
         OnPropertyChanged(nameof(SelectedPayableCandidate));
@@ -396,6 +422,18 @@ public partial class DetailReceiptEntryViewModel(
     {
         switch (candidate)
         {
+            case DetailReceiptSalesCandidate sales when IsSlipPerTransactionCustomer:
+                AddWholeSlip(sales.SalesSlipNumber);
+                break;
+
+            case DetailReceiptCandidateSlipSummary slip when IsSlipPerTransactionCustomer:
+                AddWholeSlip(slip.SalesSlipNumber);
+                break;
+
+            case DetailReceiptCandidateSlipSummary:
+                StatusMessage = "明細リストから取込む行を選択してください。";
+                return;
+
             case DetailReceiptSalesCandidate sales:
                 SalesCandidates.Remove(sales);
                 Lines.Add(CreateLineFromSalesCandidate(sales));
@@ -417,6 +455,19 @@ public partial class DetailReceiptEntryViewModel(
         OnPropertyChanged(nameof(ReceiptTotal));
         SaveCommand.NotifyCanExecuteChanged();
         StatusMessage = "明細を追加しました。";
+    }
+
+    /// <summary>伝票単位（都度）: 売上伝票の候補を全行まとめて明細行へ追加する（伝票まるごとでしか入金できないため）。</summary>
+    private void AddWholeSlip(string salesSlipNumber)
+    {
+        foreach (var c in SalesCandidates.Where(c => c.SalesSlipNumber == salesSlipNumber).OrderBy(c => c.LineNumber).ToList())
+        {
+            SalesCandidates.Remove(c);
+            Lines.Add(CreateLineFromSalesCandidate(c));
+        }
+
+        RebuildCandidateSlips();
+        RefreshSelectedSlipLines();
     }
 
     private DetailReceiptLineViewModel CreateLineFromSalesCandidate(DetailReceiptSalesCandidate c) => new(OnDeleteLine)
@@ -442,12 +493,27 @@ public partial class DetailReceiptEntryViewModel(
 
     private void OnDeleteLine(DetailReceiptLineViewModel line)
     {
-        Lines.Remove(line);
+        // 伝票単位（都度）は売上伝票まるごとでしか入金できないため、同じ売上伝票の行をまとめて削除する
+        // （訂正でも同じ。docs/design_document.md 19-3）。
+        var removing = IsSlipPerTransactionCustomer && line.TargetType == DetailReceiptTargetType.SalesLine
+            ? Lines.Where(l => l.TargetType == DetailReceiptTargetType.SalesLine
+                && l.TargetSalesSlipNumber == line.TargetSalesSlipNumber).ToList()
+            : [line];
+        foreach (var l in removing)
+        {
+            Lines.Remove(l);
+        }
+
         RenumberLines();
 
-        if (line.SourceSalesCandidate is not null)
+        var restoredSales = removing.Where(l => l.SourceSalesCandidate is not null).ToList();
+        if (restoredSales.Count > 0)
         {
-            SalesCandidates.Add(line.SourceSalesCandidate);
+            foreach (var l in restoredSales)
+            {
+                SalesCandidates.Add(l.SourceSalesCandidate!);
+            }
+
             RebuildCandidateSlips();
             RefreshSelectedSlipLines();
         }
@@ -645,6 +711,7 @@ public partial class DetailReceiptEntryViewModel(
         CustomerName = header.CustomerName;
         SlipRemarks = header.SlipRemarks ?? string.Empty;
         _customer = customer;
+        OnCustomerChanged();
 
         ClearLines();
         SalesCandidates.Clear();
@@ -694,6 +761,7 @@ public partial class DetailReceiptEntryViewModel(
         CustomerName = string.Empty;
         SlipRemarks = string.Empty;
         _customer = null;
+        OnCustomerChanged();
         _loadedDetailReceiptNumber = null;
         _loadedLineNumbers = [];
 

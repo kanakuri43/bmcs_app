@@ -136,7 +136,7 @@ public partial class CustomerProductPriceMasterViewModel(
 
     private async Task LoadAsync(Customer customer)
     {
-        var taxLabel = customer.TaxUnit == TaxUnit.Line ? "税込" : "税抜";
+        var taxLabel = customer.TaxUnit.IsTaxInclusive() ? "税込" : "税抜";
         var settings = await priceService.GetSettingsAsync(customer.CustomerCode);
 
         Rows.Clear();

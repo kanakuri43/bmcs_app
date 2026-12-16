@@ -166,7 +166,7 @@ public partial class OrderEntryViewModel(
     /// 旧プロトタイプと同じく、外税得意先（Invoice/Slip）では消費税計と同値を「（外税）」欄に表示する。
     /// 内税明細単位（Line）は税額を明細内に含めて計算するため外税欄には表示しない。
     /// </summary>
-    public decimal ExternalTaxTotal => _customer?.TaxUnit == TaxUnit.Line ? 0m : TaxTotal;
+    public decimal ExternalTaxTotal => _customer?.TaxUnit.IsTaxInclusive() == true ? 0m : TaxTotal;
 
     /// <summary>請求単位は請求締め時に税額を再計算するため、伝票上の税額は参考値であることを見出しで示す。</summary>
     public string TaxTotalCaption => _customer?.TaxUnit == TaxUnit.Invoice ? "《消費税計（参考）》" : "《消費税計》";
@@ -197,7 +197,7 @@ public partial class OrderEntryViewModel(
 
         var roundingType = _customer?.RoundingType ?? RoundingType.Floor;
 
-        return _customer?.TaxUnit == TaxUnit.Line
+        return _customer?.TaxUnit.IsTaxInclusive() == true
             ? ConsumptionTaxCalculator.CalculateInternalTaxPerLine(taxLines, roundingType)
             : ConsumptionTaxCalculator.CalculateExternalTax(taxLines, roundingType);
     }
@@ -275,6 +275,7 @@ public partial class OrderEntryViewModel(
             TaxUnit.Invoice => "請求単位",
             TaxUnit.Slip => "伝票単位",
             TaxUnit.Line => "内税明細単位",
+            TaxUnit.SlipPerTransaction => "伝票単位（都度）",
             _ => customer.TaxUnit.ToString(),
         };
         SalesRepName = await ResolveSalesRepNameAsync(customer.SalesEmployeeCode);
@@ -798,6 +799,7 @@ public partial class OrderEntryViewModel(
                 TaxUnit.Invoice => "請求単位",
                 TaxUnit.Slip => "伝票単位",
                 TaxUnit.Line => "内税明細単位",
+                TaxUnit.SlipPerTransaction => "伝票単位（都度）",
                 _ => customer.TaxUnit.ToString(),
             };
             SalesRepName = await ResolveSalesRepNameAsync(customer.SalesEmployeeCode);

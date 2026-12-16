@@ -144,7 +144,7 @@ public class CustomerExcelImportService(
 
             var closingValue = ParseInt(closing, 0, 99);
             byte? closingDay = closingValue is <= 31 or 99 ? (byte?)closingValue : null;
-            TaxUnit? taxUnit = (TaxUnit?)ParseInt(tax, 1, 3);
+            TaxUnit? taxUnit = (TaxUnit?)ParseInt(tax, 1, 4);
             RoundingType? roundingType = (RoundingType?)ParseInt(rounding, 1, 3);
             bool? printFlag = ParseInt(print, 0, 1) == 1 ? true : ParseInt(print, 0, 1) == 0 ? false : null;
             // 任意列。見出しが無い（旧テンプレート）・空欄なら A（残高を印字する従来の請求書）。
@@ -169,12 +169,12 @@ public class CustomerExcelImportService(
                 : name.Length == 0 ? "得意先名が空です。"
                 : tooLong is not null ? tooLong
                 : closingDay is null ? "締日は 0／1〜31／99 のいずれかにしてください。"
-                : taxUnit is null ? "税区分は 1／2／3 のいずれかにしてください。"
+                : taxUnit is null ? "税区分は 1／2／3／4 のいずれかにしてください。"
                 : roundingType is null ? "端数区分は 1／2／3 のいずれかにしてください。"
                 : printFlag is null ? "代表者印字は 0／1 のいずれかにしてください。"
                 : invoiceFormat is null ? "請求書フォーマットは A／B のいずれか（空欄は A）にしてください。"
                 : !CustomerService.IsValidTaxUnitClosingDayCombo(closingDay.Value, taxUnit.Value)
-                    ? "締日と税区分の組み合わせが不正です（締日0＝税区分3、締日1〜31・99＝税区分1か2）。"
+                    ? "締日と税区分の組み合わせが不正です（締日0＝税区分3か4、締日1〜31・99＝税区分1か2）。"
                 : bank1 is not null && bank1 == bank2 ? "振込先口座1と2に同じ口座は指定できません。"
                 : null;
 

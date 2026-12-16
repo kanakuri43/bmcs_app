@@ -219,9 +219,9 @@ public partial class ReceiptEntryViewModel(
 
     private async Task ApplyCustomerAsync(Customer customer)
     {
-        if (customer.TaxUnit == TaxUnit.Line)
+        if (customer.TaxUnit.IsPerTransaction())
         {
-            StatusMessage = "都度得意先（内税明細単位）はこの画面では入金登録できません。明細入金画面をご利用ください。";
+            StatusMessage = "都度得意先はこの画面では入金登録できません。明細入金画面をご利用ください。";
             return;
         }
 

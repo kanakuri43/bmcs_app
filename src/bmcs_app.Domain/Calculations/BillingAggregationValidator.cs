@@ -27,9 +27,9 @@ public static class BillingAggregationValidator
             return null;
         }
 
-        if (candidate.TaxUnit == TaxUnit.Line)
+        if (candidate.TaxUnit.IsPerTransaction())
         {
-            return "都度得意先（内税明細単位）は請求得意先コードに自分以外の得意先を指定できません。";
+            return "都度得意先は請求得意先コードに自分以外の得意先を指定できません。";
         }
 
         if (billingCustomer is null)
