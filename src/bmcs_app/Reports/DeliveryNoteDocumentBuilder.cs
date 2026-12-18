@@ -166,87 +166,97 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var titleRow = BuildSectionTitle(title, pageLabel);
-        Grid.SetColumnSpan(titleRow, 2);
-        grid.Children.Add(titleRow);
+        // 1段目: タイトル（中央）。ページ表記は左端。
+        var titleText = data.IssueCount > 0 ? $"{title}（再発行）" : title;
+        var titleTb = Tb(titleText, 16, FontWeights.Bold, TextAlignment.Center);
+        titleTb.Margin = new Thickness(0, 0, 0, 3);
+        Grid.SetColumnSpan(titleTb, 2);
+        grid.Children.Add(titleTb);
+
+        if (!string.IsNullOrEmpty(pageLabel))
+        {
+            var pageTb = Tb(pageLabel, 9);
+            pageTb.VerticalAlignment = VerticalAlignment.Bottom;
+            grid.Children.Add(pageTb);
+        }
+
+        // 2段目: 宛先（左）・伝票日付（タイトルの真下で中央）・自社情報（右）の上端をそろえる。
+        const double bodyTop = 3;
 
         var customer = BuildSectionCustomerBlock();
+        customer.Margin = new Thickness(0, bodyTop, 0, 3);
         Grid.SetRow(customer, 1);
         grid.Children.Add(customer);
 
+        var dateTb = Tb(data.SlipDate.ToString("yyyy/MM/dd"), 13, align: TextAlignment.Center);
+        dateTb.HorizontalAlignment = HorizontalAlignment.Center;
+        dateTb.VerticalAlignment = VerticalAlignment.Top;
+        dateTb.Margin = new Thickness(0, bodyTop, 0, 0);
+        Grid.SetRow(dateTb, 1);
+        Grid.SetColumnSpan(dateTb, 2);
+        grid.Children.Add(dateTb);
+
         // 納品書は適格請求書として扱わない方針のため代表者印字は常に行わない（docs/report-spec.md 2-1節）。
-        var company = new StackPanel();
-        company.Children.Add(BuildCompanyInfoBox(data.Company, printRepresentative: false, nameFontSize: 13, bordered: false));
+        var company = new StackPanel { Margin = new Thickness(0, bodyTop, 0, 3), VerticalAlignment = VerticalAlignment.Top };
+        company.Children.Add(BuildCompanyInfoBox(data.Company, printRepresentative: false, nameFontSize: 13, bordered: false,
+            compact: true, boldRegistrationNumber: false));
         if (data.BillingBankAccounts.Count > 0)
         {
             company.Children.Add(BuildBankAccountLines());
         }
-        company.VerticalAlignment = VerticalAlignment.Top;
+
+        Grid.SetRow(company, 1);
         Grid.SetColumn(company, 1);
-        Grid.SetRowSpan(company, 2);
         grid.Children.Add(company);
 
         return grid;
     }
 
-    /// <summary>自社情報の下に右寄せで置く振込先口座（見出し＋1口座1行）。</summary>
+    /// <summary>自社情報の下に右寄せで置く振込先口座。「お振込先：」を口座1の左に付け、口座2はその下に揃える。</summary>
     private FrameworkElement BuildBankAccountLines()
     {
-        var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
-        panel.Children.Add(Tb("お振込先", 8, FontWeights.Bold, TextAlignment.Right));
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+        panel.Children.Add(Tb("お振込先：", 8));
+
+        var accounts = new StackPanel();
         foreach (var account in data.BillingBankAccounts)
         {
-            var line = Tb(FormatBankAccount(account), 8, align: TextAlignment.Right);
-            line.TextTrimming = TextTrimming.CharacterEllipsis;
-            panel.Children.Add(line);
+            accounts.Children.Add(Tb(FormatBankAccount(account), 8));
         }
 
+        panel.Children.Add(accounts);
         return panel;
     }
 
-    private FrameworkElement BuildSectionTitle(string title, string pageLabel)
+    private static TextBlock Wrapped(TextBlock tb)
     {
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 3) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        // 右側は自社情報が重なるため、ページ表記は日付の横に置く。
-        var dateText = Tb(data.SlipDate.ToString("yyyy/MM/dd") + (string.IsNullOrEmpty(pageLabel) ? "" : "　" + pageLabel), 9);
-        dateText.VerticalAlignment = VerticalAlignment.Bottom;
-        Grid.SetColumn(dateText, 0);
-        grid.Children.Add(dateText);
-
-        var titleText = data.IssueCount > 0 ? $"{title}（再発行）" : title;
-        var titleTb = Tb(titleText, 16, FontWeights.Bold, TextAlignment.Center);
-        Grid.SetColumn(titleTb, 1);
-        grid.Children.Add(titleTb);
-
-        return grid;
+        tb.TextWrapping = TextWrapping.Wrap;
+        return tb;
     }
 
     private FrameworkElement BuildSectionCustomerBlock()
     {
-        // 縦幅が限られるため、通常版（BuildCustomerBlock）とは異なり郵便番号・住所を1行にまとめる。
-        var panel = new StackPanel { Margin = new Thickness(0, 3, 0, 3) };
-        var addressParts = new List<string>();
+        // 縦幅が限られるため、通常版（BuildCustomerBlock）とは異なり郵便番号の行と住所の行の2行にまとめる。
+        // 中央の伝票日付と重ならないよう幅を制限し、長い住所・宛名は折り返す。
+        var panel = new StackPanel { MaxWidth = 290, HorizontalAlignment = HorizontalAlignment.Left };
         if (!string.IsNullOrWhiteSpace(data.CustomerPostalCode))
         {
-            addressParts.Add($"〒{data.CustomerPostalCode}");
+            panel.Children.Add(Tb($"〒{data.CustomerPostalCode}", 10));
         }
-        if (!string.IsNullOrWhiteSpace(data.CustomerAddress1))
+
+        var address = string.Join("　", new[] { data.CustomerAddress1, data.CustomerAddress2 }
+            .Where(a => !string.IsNullOrWhiteSpace(a)));
+        if (address.Length > 0)
         {
-            addressParts.Add(data.CustomerAddress1);
+            panel.Children.Add(Wrapped(Tb(address, 10)));
         }
-        if (!string.IsNullOrWhiteSpace(data.CustomerAddress2))
-        {
-            addressParts.Add(data.CustomerAddress2);
-        }
-        if (addressParts.Count > 0)
-        {
-            panel.Children.Add(Tb(string.Join("　", addressParts), 10));
-        }
-        panel.Children.Add(Tb($"{data.CustomerName}　御中", 15, FontWeights.Bold));
+
+        panel.Children.Add(Wrapped(Tb($"{data.CustomerName}　御中", 15, FontWeights.Bold)));
         panel.Children.Add(CustomerCodeLine(data.CustomerCode));
         return panel;
     }

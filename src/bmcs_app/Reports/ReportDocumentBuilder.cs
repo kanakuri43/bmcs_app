@@ -203,31 +203,53 @@ public abstract class ReportDocumentBuilder
     /// 真のときは「代表者　○○○○」＋押印用の空欄枠を追加する（得意先マスタ
     /// <c>print_representative_flag</c>）。納品書は適格請求書として扱わない方針
     /// のため常に偽で呼ぶ。<paramref name="bordered"/>が偽なら枠線・余白を付けない（納品書）。
+    /// <paramref name="compact"/>が真なら郵便番号を住所の左に付けて印字し、TEL・FAXを横並びにする（納品書）。
+    /// <paramref name="boldRegistrationNumber"/>が偽なら登録番号を太字にしない（納品書）。
     /// </summary>
     protected static FrameworkElement BuildCompanyInfoBox(
-        CompanyInfo company, bool printRepresentative, double nameFontSize = 11, bool bordered = true)
+        CompanyInfo company, bool printRepresentative, double nameFontSize = 11, bool bordered = true,
+        bool compact = false, bool boldRegistrationNumber = true)
     {
         var panel = new StackPanel();
         panel.Children.Add(Tb(company.CompanyName, nameFontSize, FontWeights.Bold, TextAlignment.Right));
 
         var address = string.Concat(company.Address1, company.Address2);
+        if (compact && !string.IsNullOrWhiteSpace(company.PostalCode))
+        {
+            address = $"〒{company.PostalCode} {address}";
+        }
+
         if (!string.IsNullOrWhiteSpace(address))
         {
             panel.Children.Add(Tb(address, 8, align: TextAlignment.Right));
         }
 
-        if (!string.IsNullOrWhiteSpace(company.PhoneNumber))
+        var phone = string.IsNullOrWhiteSpace(company.PhoneNumber) ? null : $"TEL: {company.PhoneNumber}";
+        var fax = string.IsNullOrWhiteSpace(company.FaxNumber) ? null : $"FAX: {company.FaxNumber}";
+        if (compact)
         {
-            panel.Children.Add(Tb($"TEL: {company.PhoneNumber}", 8, align: TextAlignment.Right));
+            var phoneFax = string.Join("　", new[] { phone, fax }.Where(x => x is not null));
+            if (phoneFax.Length > 0)
+            {
+                panel.Children.Add(Tb(phoneFax, 8, align: TextAlignment.Right));
+            }
         }
-
-        if (!string.IsNullOrWhiteSpace(company.FaxNumber))
+        else
         {
-            panel.Children.Add(Tb($"FAX: {company.FaxNumber}", 8, align: TextAlignment.Right));
+            if (phone is not null)
+            {
+                panel.Children.Add(Tb(phone, 8, align: TextAlignment.Right));
+            }
+
+            if (fax is not null)
+            {
+                panel.Children.Add(Tb(fax, 8, align: TextAlignment.Right));
+            }
         }
 
         panel.Children.Add(new Rectangle { Height = 4, Fill = Brushes.Transparent });
-        panel.Children.Add(Tb($"登録番号: {company.InvoiceRegistrationNumber}", 8, FontWeights.Bold, TextAlignment.Right));
+        panel.Children.Add(Tb($"登録番号: {company.InvoiceRegistrationNumber}", 8,
+            boldRegistrationNumber ? FontWeights.Bold : FontWeights.Normal, TextAlignment.Right));
 
         if (printRepresentative && !string.IsNullOrWhiteSpace(company.RepresentativeName))
         {
@@ -336,7 +358,8 @@ public abstract class ReportDocumentBuilder
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(compact ? 16 : 10) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = compact ? GridLength.Auto : new GridLength(120) });
 
-        var labelText = Tb($"※ {label}", fontSize);
+        // 納品書（compact）は明細・注記の軽減税率「※」と紛らわしいため別のマークにする。
+        var labelText = Tb($"{(compact ? "■" : "※")} {label}", fontSize);
         Grid.SetColumn(labelText, 0);
         row.Children.Add(labelText);
 
