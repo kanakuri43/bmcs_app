@@ -202,10 +202,10 @@ public abstract class ReportDocumentBuilder
     /// 発行者情報ボックス（社名・住所・TEL/FAX・登録番号）。<paramref name="printRepresentative"/>が
     /// 真のときは「代表者　○○○○」＋押印用の空欄枠を追加する（得意先マスタ
     /// <c>print_representative_flag</c>）。納品書は適格請求書として扱わない方針
-    /// のため常に偽で呼ぶ。
+    /// のため常に偽で呼ぶ。<paramref name="bordered"/>が偽なら枠線・余白を付けない（納品書）。
     /// </summary>
     protected static FrameworkElement BuildCompanyInfoBox(
-        CompanyInfo company, bool printRepresentative, double nameFontSize = 11)
+        CompanyInfo company, bool printRepresentative, double nameFontSize = 11, bool bordered = true)
     {
         var panel = new StackPanel();
         panel.Children.Add(Tb(company.CompanyName, nameFontSize, FontWeights.Bold, TextAlignment.Right));
@@ -250,6 +250,11 @@ public abstract class ReportDocumentBuilder
             panel.Children.Add(representativeRow);
         }
 
+        if (!bordered)
+        {
+            return panel;
+        }
+
         return new Border
         {
             BorderBrush = Brushes.Black,
@@ -257,6 +262,13 @@ public abstract class ReportDocumentBuilder
             Padding = new Thickness(6, 4, 6, 4),
             Child = panel,
         };
+    }
+
+    /// <summary>振込先口座1件の印字テキスト（銀行名＋支店＋種別＋口座番号。口座名義は印字しない）。</summary>
+    protected static string FormatBankAccount(BankAccount account)
+    {
+        var typeLabel = account.AccountType == BankAccountType.Checking ? "当座" : "普通";
+        return $"{account.BankName}　{account.BranchName}支店　{typeLabel}　{account.AccountNumber}";
     }
 
     /// <summary>
@@ -290,8 +302,7 @@ public abstract class ReportDocumentBuilder
                 continue;
             }
 
-            var typeLabel = account.AccountType == BankAccountType.Checking ? "当座" : "普通";
-            var line = Tb($"{account.BankName}　{account.BranchName}支店　{typeLabel}　{account.AccountNumber}", 8);
+            var line = Tb(FormatBankAccount(account), 8);
             line.TextTrimming = TextTrimming.CharacterEllipsis;
             panel.Children.Add(line);
         }
@@ -306,7 +317,11 @@ public abstract class ReportDocumentBuilder
         };
     }
 
-    protected static FrameworkElement BuildBreakdownRow(TaxRateBucket bucket, double fontSize = 9)
+    /// <summary>
+    /// 税率別内訳の1行。<paramref name="compact"/>が真なら列幅を内容に合わせ、
+    /// 「税抜金額: 金額」「消費税: 金額」を近づけて表全体の横幅を狭くする（納品書）。
+    /// </summary>
+    protected static FrameworkElement BuildBreakdownRow(TaxRateBucket bucket, double fontSize = 9, bool compact = false)
     {
         var label = bucket.TaxCategory switch
         {
@@ -316,33 +331,35 @@ public abstract class ReportDocumentBuilder
         };
 
         var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = compact ? new GridLength(120) : new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = compact ? GridLength.Auto : new GridLength(180) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(compact ? 16 : 10) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = compact ? GridLength.Auto : new GridLength(120) });
 
         var labelText = Tb($"※ {label}", fontSize);
         Grid.SetColumn(labelText, 0);
         row.Children.Add(labelText);
 
-        var taxable = BuildLabelValue("税抜金額", bucket.TaxableAmount, fontSize);
+        var valueMinWidth = compact ? 56.0 : 80.0;
+        var taxable = BuildLabelValue("税抜金額", bucket.TaxableAmount, fontSize, valueMinWidth);
         Grid.SetColumn(taxable, 1);
         row.Children.Add(taxable);
 
-        var tax = BuildLabelValue("消費税", bucket.TaxAmount, fontSize);
+        var tax = BuildLabelValue("消費税", bucket.TaxAmount, fontSize, valueMinWidth);
         Grid.SetColumn(tax, 3);
         row.Children.Add(tax);
 
         return row;
     }
 
-    protected static FrameworkElement BuildLabelValue(string label, decimal value, double fontSize = 9)
+    protected static FrameworkElement BuildLabelValue(
+        string label, decimal value, double fontSize = 9, double valueMinWidth = 80)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal };
         panel.Children.Add(Tb($"{label}:", fontSize));
         panel.Children.Add(new Rectangle { Width = 4, Fill = Brushes.Transparent });
         var valueText = Tb(value.ToString("N0"), fontSize, FontWeights.Bold, TextAlignment.Right);
-        valueText.MinWidth = 80;
+        valueText.MinWidth = valueMinWidth;
         panel.Children.Add(valueText);
         return panel;
     }

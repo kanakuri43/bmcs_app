@@ -13,6 +13,9 @@ namespace bmcs_app.Application.Sales;
 /// 未登録の場合は <see cref="DeliveryNoteService.GetAsync"/> が例外にする（Companyがnullのまま
 /// DeliveryNoteDataを組み立てることはない）。
 /// </param>
+/// <param name="BillingBankAccounts">
+/// 得意先マスタに紐づいた振込先口座（0〜2件、スロット順。論理削除済みは除外）。請求書・明細請求書と同じ解決方法。
+/// </param>
 /// <param name="TaxBreakdowns">
 /// 税率別内訳。<see cref="TaxUnit.Invoice"/>（請求単位）は伝票時点で税額を持たないため常に空。
 /// </param>
@@ -31,6 +34,7 @@ public sealed record DeliveryNoteData(
     string? CustomerAddress1,
     string? CustomerAddress2,
     CompanyInfo Company,
+    IReadOnlyList<BankAccount> BillingBankAccounts,
     string? SlipRemarks,
     short IssueCount,
     IReadOnlyList<DeliveryNoteLine> Lines,

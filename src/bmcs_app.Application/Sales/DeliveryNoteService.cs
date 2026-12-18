@@ -69,6 +69,7 @@ public class DeliveryNoteService(
             CustomerAddress1: customer?.Address1,
             CustomerAddress2: customer?.Address2,
             Company: company,
+            BillingBankAccounts: await dbContext.ResolveBillingBankAccountsAsync(customer, cancellationToken),
             SlipRemarks: header.SlipRemarks,
             IssueCount: header.DeliveryNoteIssueCount,
             Lines: lines.Select(ToLine).ToList(),

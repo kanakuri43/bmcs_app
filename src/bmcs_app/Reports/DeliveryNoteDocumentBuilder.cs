@@ -62,6 +62,12 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
     /// <summary>1セクションあたりの明細行数（固定。3セクションの高さを揃えるため空行にも罫線を引く）。</summary>
     private const int LinesPerSection = 6;
 
+    /// <summary>
+    /// フッター（税率別内訳・合計）の固定高さ。最終ページのセクション下端に固定高さで置く。
+    /// 税率の混在数（最大3区分）で高さが変わらず、合計欄が欠けない。
+    /// </summary>
+    private const double FooterHeight = 80.0;
+
     public FixedDocument Build()
     {
         var document = new FixedDocument();
@@ -119,31 +125,83 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
     private FrameworkElement BuildSection(
         string title, List<DeliveryNoteLine> lines, bool isFirst, bool isLast, int pageNumber, int totalPages)
     {
-        var section = new StackPanel { Width = ContentWidth, Height = SectionHeight };
+        var section = new DockPanel { Width = ContentWidth, Height = SectionHeight };
 
+        // フッターはセクション下端に固定高さで置く（明細・ヘッダーの高さに左右されない）。
+        if (isLast)
+        {
+            var footer = BuildSectionFooter();
+            DockPanel.SetDock(footer, Dock.Bottom);
+            section.Children.Add(footer);
+        }
+
+        var top = new StackPanel();
         if (isFirst)
         {
-            section.Children.Add(BuildSectionTitle(title, totalPages > 1 ? PageLabel(pageNumber, totalPages) : ""));
-            section.Children.Add(HLine(1));
-            section.Children.Add(BuildSectionInfoRow());
-            section.Children.Add(BuildSectionSlipMeta());
-            section.Children.Add(HLine(0.75));
+            top.Children.Add(BuildSectionHeader(title, totalPages > 1 ? PageLabel(pageNumber, totalPages) : ""));
+            top.Children.Add(BuildSectionSlipMeta());
+            top.Children.Add(HLine(0.75));
         }
         else
         {
-            section.Children.Add(BuildSectionCompactHeader(title, pageNumber, totalPages));
-            section.Children.Add(HLine(0.75));
+            top.Children.Add(BuildSectionCompactHeader(title, pageNumber, totalPages));
+            top.Children.Add(HLine(0.75));
         }
 
-        section.Children.Add(BuildSectionLinesTable(lines));
-
-        if (isLast)
-        {
-            section.Children.Add(HLine(0.75));
-            section.Children.Add(BuildSectionFooter());
-        }
+        top.Children.Add(BuildSectionLinesTable(lines));
+        section.Children.Add(top);
 
         return section;
+    }
+
+    /// <summary>
+    /// セクション先頭。タイトル行（日付・タイトル）の右側に自社情報（枠なし）を置き、
+    /// 左側のタイトルの下に宛先を置く。自社情報はタイトルと同じ高さから始まる。
+    /// </summary>
+    private FrameworkElement BuildSectionHeader(string title, string pageLabel)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var titleRow = BuildSectionTitle(title, pageLabel);
+        Grid.SetColumnSpan(titleRow, 2);
+        grid.Children.Add(titleRow);
+
+        var customer = BuildSectionCustomerBlock();
+        Grid.SetRow(customer, 1);
+        grid.Children.Add(customer);
+
+        // 納品書は適格請求書として扱わない方針のため代表者印字は常に行わない（docs/report-spec.md 2-1節）。
+        var company = new StackPanel();
+        company.Children.Add(BuildCompanyInfoBox(data.Company, printRepresentative: false, nameFontSize: 13, bordered: false));
+        if (data.BillingBankAccounts.Count > 0)
+        {
+            company.Children.Add(BuildBankAccountLines());
+        }
+        company.VerticalAlignment = VerticalAlignment.Top;
+        Grid.SetColumn(company, 1);
+        Grid.SetRowSpan(company, 2);
+        grid.Children.Add(company);
+
+        return grid;
+    }
+
+    /// <summary>自社情報の下に右寄せで置く振込先口座（見出し＋1口座1行）。</summary>
+    private FrameworkElement BuildBankAccountLines()
+    {
+        var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+        panel.Children.Add(Tb("お振込先", 8, FontWeights.Bold, TextAlignment.Right));
+        foreach (var account in data.BillingBankAccounts)
+        {
+            var line = Tb(FormatBankAccount(account), 8, align: TextAlignment.Right);
+            line.TextTrimming = TextTrimming.CharacterEllipsis;
+            panel.Children.Add(line);
+        }
+
+        return panel;
     }
 
     private FrameworkElement BuildSectionTitle(string title, string pageLabel)
@@ -153,7 +211,8 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var dateText = Tb(data.SlipDate.ToString("yyyy/MM/dd"), 9);
+        // 右側は自社情報が重なるため、ページ表記は日付の横に置く。
+        var dateText = Tb(data.SlipDate.ToString("yyyy/MM/dd") + (string.IsNullOrEmpty(pageLabel) ? "" : "　" + pageLabel), 9);
         dateText.VerticalAlignment = VerticalAlignment.Bottom;
         Grid.SetColumn(dateText, 0);
         grid.Children.Add(dateText);
@@ -163,25 +222,13 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
         Grid.SetColumn(titleTb, 1);
         grid.Children.Add(titleTb);
 
-        if (!string.IsNullOrEmpty(pageLabel))
-        {
-            var pageTb = Tb(pageLabel, 9, align: TextAlignment.Right);
-            pageTb.VerticalAlignment = VerticalAlignment.Bottom;
-            Grid.SetColumn(pageTb, 2);
-            grid.Children.Add(pageTb);
-        }
-
         return grid;
     }
 
-    private FrameworkElement BuildSectionInfoRow()
+    private FrameworkElement BuildSectionCustomerBlock()
     {
-        var grid = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(200) });
-
         // 縦幅が限られるため、通常版（BuildCustomerBlock）とは異なり郵便番号・住所を1行にまとめる。
-        var leftPanel = new StackPanel();
+        var panel = new StackPanel { Margin = new Thickness(0, 3, 0, 3) };
         var addressParts = new List<string>();
         if (!string.IsNullOrWhiteSpace(data.CustomerPostalCode))
         {
@@ -197,19 +244,11 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
         }
         if (addressParts.Count > 0)
         {
-            leftPanel.Children.Add(Tb(string.Join("　", addressParts), 10));
+            panel.Children.Add(Tb(string.Join("　", addressParts), 10));
         }
-        leftPanel.Children.Add(Tb($"{data.CustomerName}　御中", 15, FontWeights.Bold));
-        leftPanel.Children.Add(CustomerCodeLine(data.CustomerCode));
-        Grid.SetColumn(leftPanel, 0);
-        grid.Children.Add(leftPanel);
-
-        // 納品書は適格請求書として扱わない方針のため代表者印字は常に行わない（docs/report-spec.md 2-1節）。
-        var box = BuildCompanyInfoBox(data.Company, printRepresentative: false, nameFontSize: 13);
-        Grid.SetColumn(box, 1);
-        grid.Children.Add(box);
-
-        return grid;
+        panel.Children.Add(Tb($"{data.CustomerName}　御中", 15, FontWeights.Bold));
+        panel.Children.Add(CustomerCodeLine(data.CustomerCode));
+        return panel;
     }
 
     private FrameworkElement BuildSectionSlipMeta()
@@ -286,53 +325,55 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
         ];
     }
 
+    /// <summary>
+    /// 固定高さ（<see cref="FooterHeight"/>）のフッター。左に注記・税率別内訳、右に合計を並べて縦を詰める。
+    /// </summary>
     private FrameworkElement BuildSectionFooter()
     {
-        var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+        var panel = new StackPanel();
+        panel.Children.Add(HLine(0.75));
+
+        var body = new Grid();
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var notes = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
+        var totals = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
 
         if (data.TaxUnit == TaxUnit.Invoice)
         {
-            var totals = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
-            totals.Children.Add(HLine(1));
             totals.Children.Add(BuildTotalRow("税抜合計", data.TaxExcludedTotal, large: true));
-            panel.Children.Add(totals);
 
             var note = Tb("※ 消費税は月次請求書にてご確認ください", 8);
-            note.Margin = new Thickness(0, 4, 0, 0);
             note.Foreground = Brushes.Gray;
-            panel.Children.Add(note);
-
-            return panel;
+            notes.Children.Add(note);
         }
-
-        if (data.Lines.Any(l => l.TaxCategory == TaxCategory.Reduced))
+        else
         {
-            var reducedRate = data.Lines.First(l => l.TaxCategory == TaxCategory.Reduced).TaxRate;
-            var reducedNote = Tb($"※ は軽減税率（{reducedRate:0.##}%）対象商品です", 9);
-            reducedNote.Margin = new Thickness(0, 0, 0, 4);
-            reducedNote.Foreground = Brushes.Gray;
-            panel.Children.Add(reducedNote);
-        }
-
-        if (data.TaxBreakdowns.Count > 0)
-        {
-            var breakdown = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
-            foreach (var bucket in data.TaxBreakdowns)
+            if (data.Lines.Any(l => l.TaxCategory == TaxCategory.Reduced))
             {
-                breakdown.Children.Add(BuildBreakdownRow(bucket, fontSize: 9));
+                var reducedRate = data.Lines.First(l => l.TaxCategory == TaxCategory.Reduced).TaxRate;
+                var reducedNote = Tb($"※ は軽減税率（{reducedRate:0.##}%）対象商品です", 9);
+                reducedNote.Foreground = Brushes.Gray;
+                notes.Children.Add(reducedNote);
             }
 
-            panel.Children.Add(breakdown);
-            panel.Children.Add(HLine(0.5));
+            foreach (var bucket in data.TaxBreakdowns)
+            {
+                notes.Children.Add(BuildBreakdownRow(bucket, fontSize: 9, compact: true));
+            }
+
+            totals.Children.Add(BuildTotalRow("税抜合計", data.TaxExcludedTotal, large: false));
+            totals.Children.Add(BuildTotalRow("消費税合計", data.TaxTotal, large: false));
+            totals.Children.Add(HLine(1));
+            totals.Children.Add(BuildTotalRow("税込合計", data.GrandTotal, large: true));
         }
 
-        var totalsPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
-        totalsPanel.Children.Add(BuildTotalRow("税抜合計", data.TaxExcludedTotal, large: false));
-        totalsPanel.Children.Add(BuildTotalRow("消費税合計", data.TaxTotal, large: false));
-        totalsPanel.Children.Add(HLine(1));
-        totalsPanel.Children.Add(BuildTotalRow("税込合計", data.GrandTotal, large: true));
-        panel.Children.Add(totalsPanel);
+        body.Children.Add(notes);
+        Grid.SetColumn(totals, 1);
+        body.Children.Add(totals);
+        panel.Children.Add(body);
 
-        return panel;
+        return new Border { Height = FooterHeight, ClipToBounds = true, Child = panel };
     }
 }
