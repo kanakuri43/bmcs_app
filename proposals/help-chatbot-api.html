@@ -470,7 +470,7 @@ Claude Code 試作版（<a href="help-chatbot.html"><code>help-chatbot.html</cod
 <h2 id="api">8. Claude API 呼び出し仕様</h2>
 
 <h3>8.1 送る内容</h3>
-<pre><code>model       : 試作で回答の質・速度・費用を比べて決める（13章）
+<pre><code>model       : 試作で回答の質・速度・費用を比べて決める（候補は 8.6、未確定事項は 13章）
 max_tokens  : 8,000（暫定。回答は短いが、途中で切れないよう余裕を持たせる）
 effort      : 試作で決める（low / medium を比べる）
 system      : [
@@ -516,6 +516,28 @@ tools       : なし</code></pre>
 <ul>
   <li>モデルは版まで含めた ID で指定し、設定ファイルに持つ。</li>
   <li>モデルや C# SDK の版を変えるときは、評価用質問（12章）を流して確認してから差し替える。</li>
+</ul>
+
+<h3>8.6 モデルの候補</h3>
+<p>価格は Anthropic の API（直接）の公開価格を参照した値で、契約時に価格表で再確認する。Bedrock 経由にする場合は別価格で、モデル ID に <code>anthropic.</code> の接頭辞が付く。</p>
+<table>
+  <tr><th>モデル</th><th>モデル ID</th><th>入力 / 出力<br>（$ / 100万トークン）</th><th>キャッシュ読込<br>（$ / 100万トークン）</th><th>位置づけ</th></tr>
+  <tr><td><strong>Sonnet 5.5</strong></td><td><code>claude-sonnet-5-5</code></td><td>2 / 10</td><td>0.10</td><td><strong>第一候補</strong>。課題は「全文を読み、規則どおりの形式で短く答える」ことで深い推論は要らず、費用の大半を占める知識源の読込が Opus の半額になる</td></tr>
+  <tr><td>Opus 5.5</td><td><code>claude-opus-5-5</code></td><td>4 / 20</td><td>0.20</td><td><strong>次点</strong>。Sonnet 5.5 が合格の目安（12.2）を満たさないとき（特に、答えてはいけない質問・用途外の依頼の漏れ）に上げる</td></tr>
+  <tr><td>Haiku 5.5</td><td><code>claude-haiku-5-5</code></td><td>0.10 / 0.50<br>（入力 100K トークン超は 0.50 / 2.50）</td><td>―</td><td>知識源が 10 万トークン台のため 100K 超の料金帯に入り、安さの利点が薄れる。規則の遵守は未評価。候補には入れるが優先しない</td></tr>
+  <tr><td>Fable 5.2</td><td><code>claude-fable-5-2</code></td><td>8 / 40</td><td>―</td><td>対象外。この課題には過剰で、Opus 5.5 の 2 倍の価格に見合わない</td></tr>
+</table>
+<ul>
+  <li><strong>1問あたりの概算</strong>（知識源 15 万トークン・出力 1,000 トークン・キャッシュ命中を仮定。思考トークンと質問文は含まない）: Sonnet 5.5 で約 $0.025（約 4 円）、Opus 5.5 で約 $0.05（約 8 円）。キャッシュが外れて書込になる最初の 1 問は、Sonnet 5.5 で約 $0.4、Opus 5.5 で約 $0.75（書込単価は標準の 1.25 倍とした推定）。実測は試作で行う（12章）。</li>
+  <li><strong>選定の方針:</strong> Sonnet 5.5 で評価用質問（12.1）を流し、12.2 の目安を満たせばそのまま採用する。満たさなければ Opus 5.5 で同じ質問を流し、差が出る観点（正答率・漏れの件数・応答時間・費用）を比べて決める。</li>
+  <li><strong>呼び出しの注意（新しいモデルの仕様）:</strong>
+    <ul>
+      <li><code>effort</code> は明示する。既定は Sonnet 5.5 が <code>high</code>、Opus 5.5 が <code>medium</code> で異なる。この用途は <code>low</code> と <code>medium</code> を比べる（8.1）。</li>
+      <li>思考は無効にできない（<code>thinking: {type: "disabled"}</code> は 400）。<code>thinking</code> は省略し、深さは <code>effort</code> で調整する。</li>
+      <li><code>temperature</code> などの抽出パラメーターは送らない（既定値以外は 400）。</li>
+      <li>モデル ID に日付は付けない。上の ID がそのまま版を固定する（8.5）。</li>
+    </ul>
+  </li>
 </ul>
 
 <!-- ============================================================ -->
@@ -593,7 +615,7 @@ tools       : なし</code></pre>
 <table>
   <tr><th>項目</th><th>内容</th></tr>
   <tr><td>インターネット接続</td><td>現地サーバ（DB サーバと同居）から Anthropic API へ HTTPS で出られるか（プロキシの有無）。外向きの通信の宛先を Anthropic API に絞れるか</td></tr>
-  <tr><td>モデル</td><td>回答の質・速度・費用を比べて決める（12章）</td></tr>
+  <tr><td>モデル</td><td>第一候補は Sonnet 5.5、次点は Opus 5.5（8.6）。回答の質・速度・費用を比べて決める（12章）</td></tr>
   <tr><td>キャッシュの有効時間</td><td>5分か1時間か。質問の間隔の実績で決める（8.2）</td></tr>
   <tr><td>費用負担</td><td>API 利用料をメーカーの保守費に含めるか、利用者の負担とするか。月額の上限</td></tr>
   <tr><td>利用者への説明</td><td>質問文が外部の AI サービスに送られることへの同意の取り方</td></tr>
