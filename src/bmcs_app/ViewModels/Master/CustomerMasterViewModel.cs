@@ -324,7 +324,7 @@ public partial class CustomerMasterViewModel(
     }
 
     private static string FormatBankAccountLabel(BankAccount bankAccount)
-        => $"{bankAccount.BankName}　{bankAccount.BranchName}支店";
+        => $"{bankAccount.BankName}　{bankAccount.BranchDisplayName}";
 
     private async Task ApplyCustomerAsync(Customer customer)
     {

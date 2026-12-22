@@ -290,7 +290,7 @@ public abstract class ReportDocumentBuilder
     protected static string FormatBankAccount(BankAccount account)
     {
         var typeLabel = account.AccountType == BankAccountType.Checking ? "当座" : "普通";
-        return $"{account.BankName}　{account.BranchName}支店　{typeLabel}　{account.AccountNumber}";
+        return $"{account.BankName}　{account.BranchDisplayName}　{typeLabel}　{account.AccountNumber}";
     }
 
     /// <summary>

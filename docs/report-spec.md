@@ -186,7 +186,8 @@
   `bank_accounts`の口座を、発行者情報ボックスの直下・独立した枠**（同じ220px幅の右カラム内）に印字する
   （`BuildBillingBankAccountsBox`）。「お振込先」見出し＋1口座あたり1行（銀行名＋支店＋種別＋口座番号。
   口座名義は印字しない）。**紐づけが0件・1件でも常に「見出し1行＋2行」の固定行数で
-  組み立てる**。納品書には印字しない。
+  組み立てる**。支店名は、銀行マスタの登録値が「店」「営業部」「出張所」で終わればそのまま、
+  それ以外は「支店」を補って印字する（`BankAccount.BranchDisplayName`。納品書〔2-1節〕・得意先マスタの表示と共通）。
 
   **改ページへの影響**: 発行者情報ボックスの直下に枠を置く分、
   `PagedReportDocumentBuilder.FullHeaderHeight`（`InvoiceDocumentBuilder.cs`／
