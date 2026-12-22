@@ -71,6 +71,7 @@ const MENU = [
     ['コピー機の売上を取り込む', 'copier-csv-import.html'],
     ['入金を登録する', 'receipt-entry.html'],
     ['都度請求の入金を登録する', 'detail-receipt.html'],
+    ['都度取引で消費税を伝票ごとに計算する', 'oneoff-slip-tax.html'],
     ['得意先の残高を調べる', 'customer-ledger.html']]],
   ['請求・締め', [
     ['請求を締める', 'billing-closing.html'],
