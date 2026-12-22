@@ -183,6 +183,17 @@
 
                 <!-- フッター: 合計 -->
                 <StackPanel Grid.Row="4" Margin="0,6,0,0" HorizontalAlignment="Right">
+                    <!-- 伝票消費税（伝票単位（都度）のみ。今回入金額に含まれる分） -->
+                    <Grid Margin="0,0,0,4" HorizontalAlignment="Right"
+                          Visibility="{Binding HasLinesSlipTax, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="伝票消費税" Margin="0,0,12,0" />
+                        <TextBlock Grid.Column="1" Text="{Binding LinesSlipTaxAmount, StringFormat={}{0:N0}}"
+                                   TextAlignment="Right" MinWidth="80" />
+                    </Grid>
                     <TextBlock Text="《今回入金額》" FontSize="11" Foreground="{DynamicResource MahApps.Brushes.Gray3}" />
                     <TextBlock Text="{Binding ReceiptTotal, StringFormat={}{0:N0}}"
                                HorizontalAlignment="Right" FontWeight="Bold" FontSize="16"
@@ -231,7 +242,7 @@
                                                 </DataTemplate>
                                             </GridViewColumn.CellTemplate>
                                         </GridViewColumn>
-                                        <GridViewColumn Header="残額" Width="90" HeaderContainerStyle="{StaticResource RightAlignedColumnHeaderStyle}">
+                                        <GridViewColumn Header="残額（税込）" Width="100" HeaderContainerStyle="{StaticResource RightAlignedColumnHeaderStyle}">
                                             <GridViewColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <TextBlock Text="{Binding TotalAmount, StringFormat={}{0:N0}}" HorizontalAlignment="Right" />
@@ -326,13 +337,32 @@
                                 <GridViewColumn Header="残額" Width="90" HeaderContainerStyle="{StaticResource RightAlignedColumnHeaderStyle}">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding RemainingAmount, StringFormat={}{0:N0}}" HorizontalAlignment="Right" />
+                                            <TextBlock Text="{Binding RemainingAmountExcludingTax, StringFormat={}{0:N0}}" HorizontalAlignment="Right" />
                                         </DataTemplate>
                                     </GridViewColumn.CellTemplate>
                                 </GridViewColumn>
                             </GridView>
                         </ListView.View>
                     </ListView>
+
+                    <!-- 売上伝票タブのフッタ: 伝票消費税（伝票単位（都度）のみ）と税込合計 -->
+                    <Grid Grid.Row="2" Margin="0,4,0,0"
+                          Visibility="{Binding HasSelectedSlipTax, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="伝票消費税" HorizontalAlignment="Right" Margin="0,0,12,0" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding SelectedSlipTaxAmount, StringFormat={}{0:N0}}"
+                                   TextAlignment="Right" MinWidth="80" Margin="0,0,4,0" />
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="税込合計" FontWeight="Bold" HorizontalAlignment="Right" Margin="0,0,12,0" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedSlipTotal, StringFormat={}{0:N0}}"
+                                   FontWeight="Bold" TextAlignment="Right" MinWidth="80" Margin="0,0,4,0" />
+                    </Grid>
 
                     <!-- 明細請求書タブの明細（参考表示・読み取り専用。行単位では取込めない） -->
                     <ListView Grid.Row="1"

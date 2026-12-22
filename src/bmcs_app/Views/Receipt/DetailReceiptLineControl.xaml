@@ -52,9 +52,9 @@
                       DisplayMemberPath="BankName"
                       Margin="{StaticResource SlipLineCellMargin}" />
 
-            <!-- 金額（読取専用。対象の全額または残額で固定） -->
+            <!-- 金額（読取専用。対象の全額または残額で固定。伝票消費税は含めず、入金登録のフッタに分けて表示） -->
             <TextBlock Grid.Column="4"
-                       Text="{Binding Amount, StringFormat={}{0:N0}}"
+                       Text="{Binding DisplayAmount, StringFormat={}{0:N0}}"
                        VerticalAlignment="Center"
                        HorizontalAlignment="Right"
                        Margin="0,0,4,0"

@@ -311,6 +311,21 @@ public class DetailReceiptEntryService(
             .ToListAsync(cancellationToken);
 
     /// <summary>
+    /// 伝票単位（都度）の売上伝票の伝票税額（<c>slip_tax_amount</c>）を伝票No.で引く（読込済み明細入金の
+    /// 税額フッタ表示用）。伝票単位（都度）以外の伝票は含まれない。
+    /// </summary>
+    public async Task<Dictionary<string, decimal>> GetSlipTaxAmountsAsync(
+        IReadOnlyCollection<string> salesSlipNumbers, CancellationToken cancellationToken = default)
+        => await dbContext.Sales
+            .AsNoTracking()
+            .Where(s => salesSlipNumbers.Contains(s.SalesSlipNumber)
+                && !s.IsDeleted
+                && s.TaxUnit == TaxUnit.SlipPerTransaction)
+            .GroupBy(s => s.SalesSlipNumber)
+            .Select(g => new { SlipNumber = g.Key, Tax = g.Max(s => s.SlipTaxAmount) })
+            .ToDictionaryAsync(x => x.SlipNumber, x => x.Tax ?? 0m, cancellationToken);
+
+    /// <summary>
     /// 対象の`detail_receipt`行が訂正・取消不可かどうかを判定する。月次締めのみを
     /// 見る（このクラスの doc comment を参照。`receipt`と異なり請求締めスナップショット相当は無い）。
     /// </summary>
@@ -686,7 +701,8 @@ public class DetailReceiptEntryService(
         s.Amount,
         s.SettledAmount,
         settlementTarget - s.SettledAmount,
-        s.LineRemarks);
+        s.LineRemarks,
+        settlementTarget - s.Amount);
 }
 
 /// <summary>売上伝票タブの候補1行（画面表示用）。</summary>
@@ -702,7 +718,16 @@ public sealed record DetailReceiptSalesCandidate(
     decimal Amount,
     decimal SettledAmount,
     decimal RemainingAmount,
-    string? LineRemarks);
+    string? LineRemarks,
+    decimal IncludedSlipTaxAmount)
+{
+    /// <summary>
+    /// 画面表示用の残額（伝票税額を除く）。伝票単位（都度）では伝票の最終行の<see cref="RemainingAmount"/>に
+    /// 伝票税額が含まれる（<see cref="SettlementTargetCalculator"/>）ため、税額は別枠（フッタ）で見せる。
+    /// 充当額そのもの（<see cref="RemainingAmount"/>）は変えない。
+    /// </summary>
+    public decimal RemainingAmountExcludingTax => RemainingAmount - IncludedSlipTaxAmount;
+}
 
 /// <summary>明細請求書タブの候補1件（画面表示用）。</summary>
 public sealed record DetailReceiptInvoiceCandidate(

@@ -65,6 +65,15 @@ public partial class DetailReceiptLineViewModel : ObservableObject
     /// <summary>金額。対象の全額（または残額）で固定。読み取り専用。</summary>
     public required decimal Amount { get; set; }
 
+    /// <summary>
+    /// この行の<see cref="Amount"/>に含まれる伝票消費税額（伝票単位（都度）の伝票の最終行だけ非0）。
+    /// 表示だけの分離で、保存・合計には影響しない（<see cref="Amount"/>は税込のまま）。
+    /// </summary>
+    public decimal SlipTaxAmount { get; set; }
+
+    /// <summary>金額欄の表示額（伝票税額を除く）。税額は入金登録のフッタ（今回入金額の上）で見せる。</summary>
+    public decimal DisplayAmount => Amount - SlipTaxAmount;
+
     [ObservableProperty]
     public partial string LineRemarks { get; set; } = string.Empty;
 

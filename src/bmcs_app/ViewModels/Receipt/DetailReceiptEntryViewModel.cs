@@ -120,6 +120,18 @@ public partial class DetailReceiptEntryViewModel(
     /// <summary>今回の入金額（明細行の合計）。</summary>
     public decimal ReceiptTotal => Lines.Sum(l => l.Amount);
 
+    /// <summary>今回入金額に含まれる伝票消費税の合計（伝票単位（都度）のみ非0。入金登録のフッタ表示用）。</summary>
+    public decimal LinesSlipTaxAmount => Lines.Sum(l => l.SlipTaxAmount);
+
+    public bool HasLinesSlipTax => LinesSlipTaxAmount != 0m;
+
+    private void NotifyReceiptTotalsChanged()
+    {
+        OnPropertyChanged(nameof(ReceiptTotal));
+        OnPropertyChanged(nameof(LinesSlipTaxAmount));
+        OnPropertyChanged(nameof(HasLinesSlipTax));
+    }
+
     // ── 売上伝票タブ ──────────────────────────────────────────
     public ObservableCollection<DetailReceiptSalesCandidate> SalesCandidates { get; } = [];
 
@@ -352,18 +364,28 @@ public partial class DetailReceiptEntryViewModel(
     partial void OnSelectedSlipLineChanged(DetailReceiptSalesCandidate? value) =>
         OnPropertyChanged(nameof(SelectedPayableCandidate));
 
+    /// <summary>明細リストの伝票消費税（伝票単位（都度）のみ非0。フッタ表示用）。</summary>
+    public decimal SelectedSlipTaxAmount => SelectedSlipLines.Sum(c => c.IncludedSlipTaxAmount);
+
+    /// <summary>明細リストの伝票の税込残額（フッタ表示用）。</summary>
+    public decimal SelectedSlipTotal => SelectedSlipLines.Sum(c => c.RemainingAmount);
+
+    public bool HasSelectedSlipTax => SelectedSlipTaxAmount != 0m;
+
     private void RefreshSelectedSlipLines()
     {
         SelectedSlipLines.Clear();
-        if (SelectedCandidateSlip is null)
+        if (SelectedCandidateSlip is not null)
         {
-            return;
+            foreach (var c in SalesCandidates.Where(c => c.SalesSlipNumber == SelectedCandidateSlip.SalesSlipNumber))
+            {
+                SelectedSlipLines.Add(c);
+            }
         }
 
-        foreach (var c in SalesCandidates.Where(c => c.SalesSlipNumber == SelectedCandidateSlip.SalesSlipNumber))
-        {
-            SelectedSlipLines.Add(c);
-        }
+        OnPropertyChanged(nameof(SelectedSlipTaxAmount));
+        OnPropertyChanged(nameof(SelectedSlipTotal));
+        OnPropertyChanged(nameof(HasSelectedSlipTax));
     }
 
     partial void OnSelectedInvoiceCandidateChanged(DetailReceiptInvoiceCandidate? value)
@@ -452,7 +474,7 @@ public partial class DetailReceiptEntryViewModel(
         }
 
         RenumberLines();
-        OnPropertyChanged(nameof(ReceiptTotal));
+        NotifyReceiptTotalsChanged();
         SaveCommand.NotifyCanExecuteChanged();
         StatusMessage = "明細を追加しました。";
     }
@@ -477,6 +499,7 @@ public partial class DetailReceiptEntryViewModel(
         TargetSalesLineNumber = c.LineNumber,
         TargetDisplay = $"{c.SalesSlipNumber}-{c.LineNumber} {c.ProductName}",
         Amount = c.RemainingAmount,
+        SlipTaxAmount = c.IncludedSlipTaxAmount,
         SourceSalesCandidate = c,
         DepositMethod = DepositMethods.FirstOrDefault(),
     };
@@ -522,7 +545,7 @@ public partial class DetailReceiptEntryViewModel(
             InvoiceCandidates.Add(line.SourceInvoiceCandidate);
         }
 
-        OnPropertyChanged(nameof(ReceiptTotal));
+        NotifyReceiptTotalsChanged();
         SaveCommand.NotifyCanExecuteChanged();
         StatusMessage = "明細を削除しました。";
     }
@@ -719,8 +742,22 @@ public partial class DetailReceiptEntryViewModel(
         RebuildCandidateSlips();
         SelectedInvoiceLines.Clear();
 
+        // 伝票単位（都度）: 各伝票の最終行（読み込んだ行のうち最大の行番号）に伝票税額が載っている
+        var slipTaxes = customer?.TaxUnit == TaxUnit.SlipPerTransaction
+            ? await detailReceiptEntryService.GetSlipTaxAmountsAsync(
+                lines.Where(l => l.TargetSalesSlipNumber is not null).Select(l => l.TargetSalesSlipNumber!).Distinct().ToList())
+            : new Dictionary<string, decimal>();
+        var lastLineOfSlip = lines
+            .Where(l => l.TargetType == DetailReceiptTargetType.SalesLine)
+            .GroupBy(l => l.TargetSalesSlipNumber)
+            .ToDictionary(g => g.Key!, g => g.Max(l => l.TargetSalesLineNumber));
+
         foreach (var line in lines)
         {
+            var slipTax = line.TargetSalesSlipNumber is { } slipNo
+                && lastLineOfSlip.GetValueOrDefault(slipNo) == line.TargetSalesLineNumber
+                ? slipTaxes.GetValueOrDefault(slipNo)
+                : 0m;
             var display = line.TargetType == DetailReceiptTargetType.SalesLine
                 ? $"{line.TargetSalesSlipNumber}-{line.TargetSalesLineNumber}"
                 : $"{line.TargetDetailInvoiceNumber}（請求書一括）";
@@ -737,11 +774,12 @@ public partial class DetailReceiptEntryViewModel(
                 DepositMethod = await ResolveDepositMethodAsync(line.DepositMethodCode),
                 BankAccountCode = line.BankAccountCode,
                 Amount = line.AllocatedAmount,
+                SlipTaxAmount = slipTax,
                 LineRemarks = line.LineRemarks ?? string.Empty,
             });
         }
 
-        OnPropertyChanged(nameof(ReceiptTotal));
+        NotifyReceiptTotalsChanged();
         _loadedDetailReceiptNumber = detailReceiptNumber;
         _loadedLineNumbers = lines.Select(l => l.LineNumber).ToList();
         IsExistingLoaded = true;
@@ -776,7 +814,7 @@ public partial class DetailReceiptEntryViewModel(
         RightTabIndex = 0;
         RebuildCandidateSlips();
 
-        OnPropertyChanged(nameof(ReceiptTotal));
+        NotifyReceiptTotalsChanged();
         IsExistingLoaded = false;
         IsEditLocked = false;
         SaveCommand.NotifyCanExecuteChanged();

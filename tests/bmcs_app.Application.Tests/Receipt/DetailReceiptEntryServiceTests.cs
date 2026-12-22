@@ -936,6 +936,10 @@ public class DetailReceiptEntryServiceTests(DevDatabaseFixture fixture) : IClass
 
             var candidates = await service.GetSalesLineCandidatesAsync(customerCode);
             Assert.Equal([1000m, 640m], candidates.OrderBy(c => c.LineNumber).Select(c => c.RemainingAmount));
+            // 画面表示は税額を行から分ける（最終行だけ伝票税額を含む）。
+            Assert.Equal([0m, 140m], candidates.OrderBy(c => c.LineNumber).Select(c => c.IncludedSlipTaxAmount));
+            Assert.Equal([1000m, 500m], candidates.OrderBy(c => c.LineNumber).Select(c => c.RemainingAmountExcludingTax));
+            Assert.Equal(140m, (await service.GetSlipTaxAmountsAsync([slip]))[slip]);
             Assert.Equal(1640m, await ledger.GetBalanceAsOfAsync(customerCode, new DateOnly(2026, 8, 24)));
 
             var detailReceiptNumber = await service.SaveNewAsync(
