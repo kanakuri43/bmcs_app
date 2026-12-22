@@ -57,7 +57,7 @@ public sealed class CustomerLedgerLineViewModel(CustomerLedgerEntry entry, bool 
         LedgerEntryKind.ConsumptionTax => Entry.BillingNumber is { } billingNumber
             ? $"消費税（請求No. {billingNumber}）"
             : Entry.SalesSlipNumber is not null
-                ? "消費税（伝票単位）"
+                ? "伝票消費税"
                 : "消費税（未締め分・仮計算）",
         LedgerEntryKind.Receipt => Entry.DepositMethodName is { } name ? $"入金（{name}）" : "入金",
         _ => string.Empty,
