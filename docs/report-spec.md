@@ -71,6 +71,8 @@
   - `ReportKind` enum（`DeliveryNote`/`Invoice`/`DetailInvoice`/`ReceivablesBalance`/`CustomerLedger`）は
     `PrinterSettings`の5項目に一致させる。
   - 判断理由は `docs/decisions.md` の「帳票」節。
+- **日付の印字形式**: 納品書の伝票日付・請求書の請求日・明細請求書の発行日は「yyyy年MM月dd日」で印字する。
+  得意先元帳・売掛金残高一覧表の日付は「yyyy/MM/dd」。
 
 ### 2-1. 納品書
 

@@ -132,7 +132,7 @@ public sealed class InvoiceDocumentBuilder(InvoiceData data) : PagedReportDocume
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var dateText = Tb(data.BillingDate.ToString("yyyy/MM/dd"), 9);
+        var dateText = Tb(data.BillingDate.ToString("yyyy年MM月dd日"), 9);
         dateText.VerticalAlignment = VerticalAlignment.Bottom;
         Grid.SetColumn(dateText, 0);
         grid.Children.Add(dateText);

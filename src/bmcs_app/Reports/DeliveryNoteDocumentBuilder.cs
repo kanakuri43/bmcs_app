@@ -188,7 +188,7 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
         Grid.SetRow(customer, 1);
         grid.Children.Add(customer);
 
-        var dateTb = Tb(data.SlipDate.ToString("yyyy/MM/dd"), 13, align: TextAlignment.Center);
+        var dateTb = Tb(data.SlipDate.ToString("yyyy年MM月dd日"), 13, align: TextAlignment.Center);
         dateTb.HorizontalAlignment = HorizontalAlignment.Center;
         dateTb.VerticalAlignment = VerticalAlignment.Top;
         dateTb.Margin = new Thickness(0, bodyTop, 0, 0);
