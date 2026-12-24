@@ -197,9 +197,15 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
         grid.Children.Add(dateTb);
 
         // 納品書は適格請求書として扱わない方針のため代表者印字は常に行わない（docs/report-spec.md 2-1節）。
-        var company = new StackPanel { Margin = new Thickness(0, bodyTop, 0, 3), VerticalAlignment = VerticalAlignment.Top };
+        // ブロックは右端に寄せ、中の各行は左端をそろえる。
+        var company = new StackPanel
+        {
+            Margin = new Thickness(0, bodyTop, 0, 3),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
         company.Children.Add(BuildCompanyInfoBox(data.Company, printRepresentative: false, nameFontSize: 13, bordered: false,
-            compact: true, boldRegistrationNumber: false));
+            compact: true, boldRegistrationNumber: false, textAlign: TextAlignment.Left));
         if (data.BillingBankAccounts.Count > 0)
         {
             company.Children.Add(BuildBankAccountLines());
@@ -212,13 +218,13 @@ public sealed class DeliveryNoteDocumentBuilder(DeliveryNoteData data) : ReportD
         return grid;
     }
 
-    /// <summary>自社情報の下に右寄せで置く振込先口座。「お振込先：」を口座1の左に付け、口座2はその下に揃える。</summary>
+    /// <summary>自社情報の下に左端をそろえて置く振込先口座。「お振込先：」を口座1の左に付け、口座2はその下に揃える。</summary>
     private FrameworkElement BuildBankAccountLines()
     {
         var panel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
+            HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 4, 0, 0),
         };
         panel.Children.Add(Tb("お振込先：", 8));

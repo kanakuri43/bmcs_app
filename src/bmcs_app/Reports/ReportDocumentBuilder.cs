@@ -208,10 +208,11 @@ public abstract class ReportDocumentBuilder
     /// </summary>
     protected static FrameworkElement BuildCompanyInfoBox(
         CompanyInfo company, bool printRepresentative, double nameFontSize = 11, bool bordered = true,
-        bool compact = false, bool boldRegistrationNumber = true)
+        bool compact = false, bool boldRegistrationNumber = true,
+        TextAlignment textAlign = TextAlignment.Right)
     {
         var panel = new StackPanel();
-        panel.Children.Add(Tb(company.CompanyName, nameFontSize, FontWeights.Bold, TextAlignment.Right));
+        panel.Children.Add(Tb(company.CompanyName, nameFontSize, FontWeights.Bold, textAlign));
 
         var address = string.Concat(company.Address1, company.Address2);
         if (compact && !string.IsNullOrWhiteSpace(company.PostalCode))
@@ -221,7 +222,7 @@ public abstract class ReportDocumentBuilder
 
         if (!string.IsNullOrWhiteSpace(address))
         {
-            panel.Children.Add(Tb(address, 8, align: TextAlignment.Right));
+            panel.Children.Add(Tb(address, 8, align: textAlign));
         }
 
         var phone = string.IsNullOrWhiteSpace(company.PhoneNumber) ? null : $"TEL: {company.PhoneNumber}";
@@ -231,25 +232,25 @@ public abstract class ReportDocumentBuilder
             var phoneFax = string.Join("　", new[] { phone, fax }.Where(x => x is not null));
             if (phoneFax.Length > 0)
             {
-                panel.Children.Add(Tb(phoneFax, 8, align: TextAlignment.Right));
+                panel.Children.Add(Tb(phoneFax, 8, align: textAlign));
             }
         }
         else
         {
             if (phone is not null)
             {
-                panel.Children.Add(Tb(phone, 8, align: TextAlignment.Right));
+                panel.Children.Add(Tb(phone, 8, align: textAlign));
             }
 
             if (fax is not null)
             {
-                panel.Children.Add(Tb(fax, 8, align: TextAlignment.Right));
+                panel.Children.Add(Tb(fax, 8, align: textAlign));
             }
         }
 
         panel.Children.Add(new Rectangle { Height = 4, Fill = Brushes.Transparent });
         panel.Children.Add(Tb($"登録番号: {company.InvoiceRegistrationNumber}", 8,
-            boldRegistrationNumber ? FontWeights.Bold : FontWeights.Normal, TextAlignment.Right));
+            boldRegistrationNumber ? FontWeights.Bold : FontWeights.Normal, textAlign));
 
         if (printRepresentative && !string.IsNullOrWhiteSpace(company.RepresentativeName))
         {
